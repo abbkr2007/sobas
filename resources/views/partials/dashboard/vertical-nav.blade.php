@@ -1,3 +1,6 @@
+@php
+    $sidebarMenus = optional(auth()->user())->adminMenus() ?? [];
+@endphp
 <ul class="navbar-nav iq-main-menu" id="sidebar">
     <!-- Dashboard -->
     <li class="nav-item">
@@ -39,7 +42,7 @@
     </li>
     @endif
 
-    @if(auth()->check() && auth()->user()->user_type == 'admin')
+    @if(isset($sidebarMenus['admin.users']))
     <!-- Users -->
     <li class="nav-item">
         <a class="nav-link {{ activeRoute(route('users.index')) }}"
@@ -56,8 +59,20 @@
             <span class="item-name" style="{{ activeRoute(route('users.index')) ? 'color:#fff !important; font-weight: 600 !important;' : 'color:#6c757d !important;' }}">Users</span>
         </a>
     </li>
+    @endif
+
+    @if(optional(auth()->user())->isFullAdmin())
+    <li class="nav-item">
+        <a class="nav-link {{ request()->routeIs('admin-users.*') ? 'active' : '' }}"
+           href="{{ route('admin-users.index') }}">
+            <i class="icon fas fa-user-shield" aria-hidden="true"></i>
+            <span class="item-name">Admin Users</span>
+        </a>
+    </li>
+    @endif
 
     <!-- Enrollment -->
+    @if(isset($sidebarMenus['admin.applicants']) || isset($sidebarMenus['admin.admissions']) || isset($sidebarMenus['admin.confirmations']))
     @php
         $enrollmentActive = request()->routeIs('applicants.*', 'admissions.*', 'confirmations.*', 'applicant.*');
         $enrollmentMenuId = 'enrollment-menu-' . ($navigationContext ?? 'desktop');
@@ -82,7 +97,7 @@
             </svg>
         </button>
         <ul class="collapse list-unstyled ps-3 {{ $enrollmentActive ? 'show' : '' }}" id="{{ $enrollmentMenuId }}">
-            <!-- Applicants -->
+            @if(isset($sidebarMenus['admin.applicants']))
             <li class="nav-item">
                 <a class="nav-link {{ activeRoute(route('applicants.index')) }}"
                    href="{{ route('applicants.index') }}"
@@ -102,7 +117,8 @@
                 </a>
             </li>
 
-            <!-- Admission List -->
+            @endif
+            @if(isset($sidebarMenus['admin.admissions']))
             <li class="nav-item">
                 <a class="nav-link {{ activeRoute(route('admissions.index')) }}"
                    href="{{ route('admissions.index') }}"
@@ -120,7 +136,8 @@
                 </a>
             </li>
 
-            <!-- Confirmation List -->
+            @endif
+            @if(isset($sidebarMenus['admin.confirmations']))
             <li class="nav-item">
                 <a class="nav-link {{ activeRoute(route('confirmations.index')) }}"
                    href="{{ route('confirmations.index') }}"
@@ -135,9 +152,12 @@
                     <span class="item-name" style="{{ activeRoute(route('confirmations.index')) ? 'color:#fff !important; font-weight: 600 !important;' : 'color:#6c757d !important;' }}">Confirmation List</span>
                 </a>
             </li>
+            @endif
         </ul>
     </li>
+    @endif
 
+    @if(isset($sidebarMenus['admin.payments']))
     <!-- Payment History -->
     <li class="nav-item">
         <a class="nav-link {{ activeRoute(route('payment-history.index')) }}"
@@ -152,7 +172,9 @@
             <span class="item-name" style="{{ activeRoute(route('payment-history.index')) ? 'color:#0f5d4f !important; font-weight:600 !important;' : 'color:#6c757d !important;' }}">Payment History</span>
         </a>
     </li>
+    @endif
 
+    @if(isset($sidebarMenus['admin.settings']))
     <!-- Application Settings -->
     <li class="nav-item">
         <a class="nav-link {{ activeRoute(route('admin.registration.index')) }}"

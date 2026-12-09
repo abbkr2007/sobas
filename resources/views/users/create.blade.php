@@ -10,9 +10,11 @@
     @endif
     <div class="alert alert-info d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
         <span>Active session: <strong>{{ optional($activeSession)->label ?? 'Not configured' }}</strong>.</span>
-        <a href="{{ route('admin.registration.index') }}" class="btn btn-primary btn-sm">
-            <i class="fas fa-calendar-alt me-1"></i>Open Application Control
-        </a>
+        @if(auth()->user()->canAccessAdminMenu('admin.settings'))
+            <a href="{{ route('admin.registration.index') }}" class="btn btn-primary btn-sm">
+                <i class="fas fa-calendar-alt me-1"></i>Open Application Control
+            </a>
+        @endif
     </div>
     <form action="{{ route('bulk-users.create') }}" method="POST">
         @csrf

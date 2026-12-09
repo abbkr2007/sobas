@@ -11,7 +11,9 @@
                 <h4 class="text-info mb-1 fs-5 fs-md-4">Confirmation List</h4>
                 <p class="text-muted small mb-0">
                     Session: {{ $viewingSession ? $viewingSession->label : 'No session selected' }}.
-                    <a href="{{ route('admin.registration.index') }}">Change in Settings</a>
+                    @if(auth()->user()->canAccessAdminMenu('admin.settings'))
+                        <a href="{{ route('admin.registration.index') }}">Change in Settings</a>
+                    @endif
                 </p>
             </div>
             <div class="d-flex flex-column flex-sm-row gap-2">

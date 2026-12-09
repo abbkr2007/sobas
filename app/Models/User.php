@@ -14,6 +14,17 @@ class User extends Authenticatable implements MustVerifyEmail, HasMedia
 {
     use HasFactory, Notifiable, HasRoles, InteractsWithMedia;
 
+    public const STAFF_ADMIN_TYPE = 'staff_admin';
+
+    public const ADMIN_MENUS = [
+        'admin.users' => 'Users',
+        'admin.applicants' => 'Applicant',
+        'admin.admissions' => 'Admission',
+        'admin.confirmations' => 'Confirmation List',
+        'admin.payments' => 'Payment History',
+        'admin.settings' => 'Application Control',
+    ];
+
     protected $fillable = [
         'first_name',
         'last_name',
@@ -37,6 +48,36 @@ class User extends Authenticatable implements MustVerifyEmail, HasMedia
     ];
 
     protected $appends = ['full_name'];
+
+    public function isFullAdmin(): bool
+    {
+        return $this->user_type === 'admin';
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->isFullAdmin() || $this->user_type === self::STAFF_ADMIN_TYPE;
+    }
+
+    public function adminMenus(): array
+    {
+        if ($this->isFullAdmin()) {
+            return self::ADMIN_MENUS;
+        }
+
+        if ($this->user_type !== self::STAFF_ADMIN_TYPE) {
+            return [];
+        }
+
+        $permissions = $this->getDirectPermissions()->where('guard_name', 'web')->pluck('name')->all();
+
+        return array_intersect_key(self::ADMIN_MENUS, array_flip($permissions));
+    }
+
+    public function canAccessAdminMenu(string $menu): bool
+    {
+        return isset($this->adminMenus()[$menu]);
+    }
 
     // Full name accessor
     public function getFullNameAttribute()

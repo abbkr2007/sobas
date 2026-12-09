@@ -13,6 +13,8 @@ class ApplicationController extends Controller
     public function store(Request $request)
     
     {
+        abort_unless($request->user()->user_type === 'user', 403);
+
         $data = $request->validate([
             'application_id'        => 'required',
             'surname'                => 'required',
@@ -110,7 +112,16 @@ class ApplicationController extends Controller
 
     public function show($id)
     {
-        $application = Application::findOrFail($id);
+        $user = auth()->user();
+        abort_unless($user->isFullAdmin() || $user->user_type === 'user', 403);
+
+        $query = Application::query();
+        if (!$user->isFullAdmin()) {
+            $query->where('application_id', $user->mat_id);
+        }
+
+        $application = $query->findOrFail($id);
+
         return view('applications.acknowledgment', compact('application'));
     }
 }

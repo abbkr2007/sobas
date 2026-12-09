@@ -26,13 +26,9 @@ class HomeController extends Controller
     $user = Auth::user();
     $assets = ['chart', 'animation'];
 
-    // Check if the user has submitted an application
-    $hasSubmitted = Application::where('application_id', $user->mat_id)->exists();
-
-    // Retrieve the application record if it exists (for PDF link)
-    $application = $hasSubmitted 
-        ? Application::where('application_id', $user->mat_id)->first() 
-        : null;
+    $isAdmin = $user->isAdmin();
+    $application = $isAdmin ? null : Application::where('application_id', $user->mat_id)->first();
+    $hasSubmitted = $application !== null;
     $confirmationFee = (int) Setting::getSetting('confirmation_fee', 1000000);
     $administrationFee = (int) Setting::getSetting('administration_fee', config('paystack.administration_fee'));
     $applicationFee = (int) Setting::getSetting('application_fee', config('paystack.application_fee'));
@@ -40,22 +36,26 @@ class HomeController extends Controller
         ? ConfirmationFeePayment::where('application_id', $application->id)->where('status', 'success')->exists()
         : false;
 
-    $currentSession = $user->user_type === 'admin'
-        ? app(AcademicSessionService::class)->viewing()
-        : null;
-    $currentSessionApplicationCount = $currentSession
+    $currentSession = $isAdmin ? app(AcademicSessionService::class)->viewing() : null;
+    $canViewApplicants = $user->canAccessAdminMenu('admin.applicants');
+    $canViewUsers = $user->canAccessAdminMenu('admin.users');
+    $currentSessionApplicationCount = $currentSession && $canViewApplicants
         ? Application::where('academic_session_id', $currentSession->id)->count()
         : 0;
 
-    $sessionTodayCount = $currentSession
+    $sessionTodayCount = $currentSession && $canViewApplicants
         ? Application::where('academic_session_id', $currentSession->id)->whereDate('created_at', today())->count()
         : 0;
-    $sessionUserCount = $currentSession
+    $sessionUserCount = $currentSession && $canViewUsers
         ? \App\Models\User::where('academic_session_id', $currentSession->id)->count()
         : 0;
 
     // Pass data to the view
-    return view('dashboards.dashboard', compact('assets', 'hasSubmitted', 'application', 'applicationFee', 'confirmationFee', 'administrationFee', 'confirmationFeePaid', 'currentSession', 'currentSessionApplicationCount', 'sessionTodayCount', 'sessionUserCount'));
+    return view('dashboards.dashboard', compact(
+        'assets', 'hasSubmitted', 'application', 'applicationFee', 'confirmationFee', 'administrationFee',
+        'confirmationFeePaid', 'isAdmin', 'currentSession', 'canViewApplicants', 'canViewUsers',
+        'currentSessionApplicationCount', 'sessionTodayCount', 'sessionUserCount'
+    ));
 }
 
 

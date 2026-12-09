@@ -13,8 +13,6 @@ class PaymentHistoryController extends Controller
 {
     public function index(Request $request)
     {
-        $this->authorizeAdmin();
-
         return $this->historyView($request, null, true);
     }
 
@@ -99,8 +97,6 @@ class PaymentHistoryController extends Controller
 
     public function receipt(Request $request, string $source, int $id)
     {
-        $this->authorizeAdmin();
-
         return $this->downloadReceipt($source, $id);
     }
 
@@ -158,11 +154,6 @@ class PaymentHistoryController extends Controller
             ->loadView('admin.payment-history.receipt', compact('payment', 'paymentType', 'logoData'))
             ->setPaper('a6', 'portrait')
             ->download('receipt-' . preg_replace('/[^A-Za-z0-9_-]/', '', $payment->reference) . '.pdf');
-    }
-
-    private function authorizeAdmin(): void
-    {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
     }
 
     private function authorizeApplicant(): void

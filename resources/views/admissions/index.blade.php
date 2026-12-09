@@ -11,7 +11,9 @@
                 <h4 class="text-success mb-1 fs-5 fs-md-4">Admission List</h4>
                 <p class="text-muted small mb-0">
                     Session: {{ $viewingSession ? $viewingSession->label : 'No session selected' }}.
-                    <a href="{{ route('admin.registration.index') }}">Change in Settings</a>
+                    @if(auth()->user()->canAccessAdminMenu('admin.settings'))
+                        <a href="{{ route('admin.registration.index') }}">Change in Settings</a>
+                    @endif
                 </p>
             </div>
             <div class="d-flex flex-column flex-sm-row gap-2">
@@ -321,11 +323,13 @@
     </style>
 
     @push('scripts')
+    @php
+        $programmeUpdateUrl = route('admissions.programme', ['id' => '__ID__']);
+    @endphp
     <script>
         $(document).ready(function() {
             const programmes = @json(config('programmes'));
-            const canEditProgramme = @json(auth()->check() && auth()->user()->user_type === 'admin');
-            const programmeUrl = @json(route('admissions.programme', ['id' => '__ID__']));
+            const programmeUrl = @json($programmeUpdateUrl);
             // Initialize DataTable
             const table = $('#admissions-table').DataTable({
                 processing: true,
@@ -350,7 +354,6 @@
                         render: function(data, type, row) {
                             if (type !== 'display') return data;
                             data = $('<textarea>').html(data || '').text();
-                            if (!canEditProgramme) return $('<span>').text(data || '').html();
                             const current = String(data || '').replace(/_/g, ' ').toLowerCase();
                             const select = $('<select>', {
                                 class: 'form-select form-select-sm offered-programme',

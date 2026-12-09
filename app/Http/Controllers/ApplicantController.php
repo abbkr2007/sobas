@@ -15,18 +15,15 @@ use App\Services\ConfirmationNumber;
 
 class ApplicantController extends Controller
 {
-    public function __construct()
+    private function sessionApplications(?string $status = null)
     {
-        $this->middleware('auth');
-        $this->middleware(function ($request, $next) {
-            abort_unless(auth()->user()->user_type === 'admin', 403);
-            return $next($request);
-        });
-    }
+        $query = app(AcademicSessionService::class)->scope(Application::query(), 'applications.academic_session_id');
 
-    private function sessionApplications()
-    {
-        return app(AcademicSessionService::class)->scope(Application::query(), 'applications.academic_session_id');
+        if ($status !== null && !auth()->user()->isFullAdmin()) {
+            $query->where('status', $status);
+        }
+
+        return $query;
     }
 
     private function selectedProgramme(Request $request): ?string
@@ -202,8 +199,6 @@ class ApplicantController extends Controller
 
     public function updateOfferedProgramme(Request $request, $id)
     {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
-
         $data = $request->validate([
             'programme' => ['required', \Illuminate\Validation\Rule::in(config('programmes'))],
         ]);
@@ -278,7 +273,7 @@ class ApplicantController extends Controller
     public function show($id)
     {
         try {
-            $applicant = $this->sessionApplications()->findOrFail($id);
+            $applicant = $this->sessionApplications('Pending')->findOrFail($id);
             
             $fullName = collect([$applicant->firstname, $applicant->middlename, $applicant->surname])
                        ->filter()
@@ -483,7 +478,7 @@ class ApplicantController extends Controller
     public function details($id)
     {
         try {
-            $applicant = $this->sessionApplications()->findOrFail($id);
+            $applicant = $this->sessionApplications('Pending')->findOrFail($id);
             
             // Format O'Level results
             $oLevelResults = [];
@@ -566,7 +561,7 @@ class ApplicantController extends Controller
     public function downloadBiodata($id)
     {
         try {
-            $applicant = $this->sessionApplications()->findOrFail($id);
+            $applicant = $this->sessionApplications('Pending')->findOrFail($id);
             
             // Generate PDF or return biodata file
             // For now, we'll create a simple response
@@ -598,11 +593,9 @@ class ApplicantController extends Controller
 
     public function updateField(Request $request, $id)
     {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
+        $applicant = $this->sessionApplications('Pending')->findOrFail($id);
 
         try {
-            $applicant = $this->sessionApplications()->findOrFail($id);
-            
             // Handle both form data and JSON requests
             $field = $request->input('field') ?? $request->json('field');
             $value = $request->input('value') ?? $request->json('value');
@@ -638,6 +631,13 @@ class ApplicantController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => 'Use Confirm in the Admissions list to confirm an admission.',
+                ], 422);
+            }
+
+            if ($field === 'status' && !in_array($value, ['Pending', 'Admitted'], true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Select Pending or Admitted as the status.',
                 ], 422);
             }
             
@@ -687,13 +687,8 @@ class ApplicantController extends Controller
 
     public function admissionLetter($id)
     {
-        // Check if user is authenticated and is admin
-        if (!auth()->check() || auth()->user()->user_type !== 'admin') {
-            abort(403, 'Unauthorized access. Admin privileges required.');
-        }
-        
         try {
-            $applicant = $this->sessionApplications()->findOrFail($id);
+            $applicant = $this->sessionApplications('Admitted')->findOrFail($id);
             
             $fullName = collect([$applicant->firstname, $applicant->middlename, $applicant->surname])
                        ->filter()
@@ -1134,11 +1129,6 @@ HTML;
      */
     public function downloadAdmissionLetter($id)
     {
-        // Check if user is authenticated and is admin
-        if (!auth()->check() || auth()->user()->user_type !== 'admin') {
-            abort(403, 'Unauthorized access. Admin privileges required.');
-        }
-        
         try {
             $application = $this->sessionApplications()->findOrFail($id);
             
@@ -1158,8 +1148,6 @@ HTML;
 
     public function confirmAdmission(Request $request, $id)
     {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
-
         try {
             $application = $this->sessionApplications()->findOrFail($id);
             
@@ -1198,11 +1186,6 @@ HTML;
 
     public function downloadConfirmationLetter($id)
     {
-        // Check if user is authenticated and is admin
-        if (!auth()->check() || auth()->user()->user_type !== 'admin') {
-            abort(403, 'Unauthorized access. Admin privileges required.');
-        }
-        
         try {
             $application = $this->sessionApplications()->findOrFail($id);
             
@@ -1235,15 +1218,13 @@ HTML;
 
     public function updateStatus(Request $request, $id)
     {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
+        $data = $request->validate([
+            'status' => 'required|string|in:Pending,Admitted',
+        ]);
+        $application = $this->sessionApplications('Pending')->findOrFail($id);
 
         try {
-            $request->validate([
-                'status' => 'required|string|in:Pending,Admitted'
-            ]);
-
-            $application = $this->sessionApplications()->findOrFail($id);
-            $application->status = $request->status;
+            $application->status = $data['status'];
             $application->save();
 
             return response()->json([

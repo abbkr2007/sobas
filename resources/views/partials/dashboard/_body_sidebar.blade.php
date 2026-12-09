@@ -27,7 +27,7 @@
                 </div>
                 <div class="user-details">
                     <h6 class="user-name mb-0">{{ auth()->user()->first_name ?? 'User' }}</h6>
-                    <small class="user-role text-muted">{{ ucfirst(auth()->user()->user_type ?? 'Guest') }}</small>
+                    <small class="user-role text-muted">{{ optional(auth()->user())->isAdmin() ? 'Admin' : ucfirst(auth()->user()->user_type ?? 'Guest') }}</small>
                 </div>
             </div>
         </div>

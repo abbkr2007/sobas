@@ -1,7 +1,8 @@
 @php
     $headerUser = auth()->user();
     $headerUserName = trim(($headerUser->first_name ?? '') . ' ' . ($headerUser->last_name ?? '')) ?: 'Guest';
-    $headerViewingSession = $headerUser && $headerUser->user_type === 'admin'
+    $showApplicationCount = $headerUser && $headerUser->canAccessAdminMenu('admin.applicants');
+    $headerViewingSession = $showApplicationCount
         ? app(\App\Services\AcademicSessionService::class)->viewing()
         : null;
     $headerApplicationCount = $headerViewingSession
@@ -37,7 +38,7 @@
                             </div>
                         </div>
                     </div>
-                    @if($headerUser && $headerUser->user_type === 'admin')
+                    @if($showApplicationCount)
                     <div class="info-card bg-white bg-opacity-10 backdrop-blur rounded-3 p-3">
                         <div class="d-flex align-items-center">
                             <div class="info-icon bg-success bg-opacity-20 rounded-circle p-2 me-3">

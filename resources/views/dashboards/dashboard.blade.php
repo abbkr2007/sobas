@@ -7,13 +7,15 @@
                 <header class="dashboard-heading">
                     <div>
                         <p class="dashboard-eyebrow">SOBAS PORTAL</p>
-                        <h1>{{ auth()->user()->user_type === 'admin' ? 'Administration dashboard' : 'Applicant dashboard' }}</h1>
-                        <p>Your applications, updates and next steps in one place.</p>
+                        <h1>{{ $isAdmin ? 'Administration dashboard' : 'Applicant dashboard' }}</h1>
+                        @unless($isAdmin)
+                            <p>Your applications, updates and next steps in one place.</p>
+                        @endunless
                     </div>
                     <span class="dashboard-portal-label"><i class="fas fa-university" aria-hidden="true"></i> Admissions portal</span>
                 </header>
                 <div class="professional-form-container">
-                 @if(session('success') && session('application_id'))
+                 @if(!$isAdmin && session('success') && session('application_id'))
                     <!-- Success State with Enhanced Design -->
                     <div class="success-state-container">
                         <div class="success-card">
@@ -117,39 +119,52 @@
                         </div>
                     </div>
                 
-                @elseif(auth()->user()->user_type == 'admin')
+                @elseif($isAdmin)
                     <!-- Admin Welcome State -->
                     <div class="admin-welcome-container text-center">
                         <div class="admin-welcome-card mx-auto">
                             <div class="admin-welcome-icon">
                                 <i class="fas fa-user-shield fa-4x text-primary"></i>
                             </div>
-                            <p class="text-muted">Viewing {{ $currentSession ? $currentSession->label : 'no selected session' }} &middot; <a href="{{ route('admin.registration.index') }}">Change in Settings</a></p>
+                            <p class="text-muted">
+                                Viewing {{ $currentSession ? $currentSession->label : 'no selected session' }}
+                                @if(auth()->user()->canAccessAdminMenu('admin.settings'))
+                                    &middot; <a href="{{ route('admin.registration.index') }}">Change in Settings</a>
+                                @endif
+                            </p>
                             <h3 class="admin-welcome-title">Welcome back, Admin!</h3>
-                            <p class="admin-welcome-message">You have administrative access to the SOBAS system. Use the navigation menu to manage applications and system settings.</p>
-                            <div class="admin-stats-summary">
-                                <div class="row">
-                                    <div class="col-md-4">
-                                        <div class="stat-box">
-                                            <h4>{{ $currentSessionApplicationCount }}</h4>
-                                            <p>Total Applications</p>
-                                            <small class="text-muted">{{ $currentSession ? $currentSession->label . ' session' : 'No active session' }}</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="stat-box">
-                                            <h4>{{ $sessionTodayCount }}</h4>
-                                            <p>Today's Applications</p>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="stat-box">
-                                            <h4>{{ $sessionUserCount }}</h4>
-                                            <p>Total Users</p>
-                                        </div>
+                            <p class="admin-welcome-message">
+                                {{ auth()->user()->adminMenus() ? 'Use the navigation menu to open your assigned sections.' : 'Your account currently has Dashboard access.' }}
+                            </p>
+                            @if($canViewApplicants || $canViewUsers)
+                                <div class="admin-stats-summary">
+                                    <div class="row">
+                                        @if($canViewApplicants)
+                                            <div class="col-md-4">
+                                                <div class="stat-box">
+                                                    <h4>{{ $currentSessionApplicationCount }}</h4>
+                                                    <p>Total Applications</p>
+                                                    <small class="text-muted">{{ $currentSession ? $currentSession->label . ' session' : 'No active session' }}</small>
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <div class="stat-box">
+                                                    <h4>{{ $sessionTodayCount }}</h4>
+                                                    <p>Today's Applications</p>
+                                                </div>
+                                            </div>
+                                        @endif
+                                        @if($canViewUsers)
+                                            <div class="col-md-4">
+                                                <div class="stat-box">
+                                                    <h4>{{ $sessionUserCount }}</h4>
+                                                    <p>Total Users</p>
+                                                </div>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
-                            </div>
+                            @endif
                         </div>
                     </div>
 

@@ -14,6 +14,7 @@ class ConfirmationPaymentController extends Controller
     public function checkout(Request $request)
     {
         $user = $request->user();
+        abort_unless($user->user_type === 'user', 403);
         $application = Application::where('application_id', $user->mat_id)->firstOrFail();
 
         if ($application->status !== 'Admitted') {

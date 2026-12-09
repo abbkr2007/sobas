@@ -14,9 +14,11 @@
                         <strong id="viewingSessionLabel">{{ $activeSession ? $activeSession->label : 'None selected' }}</strong>
                     </div>
                 </div>
-                <a href="{{ route('admin.registration.index') }}" class="btn btn-light users-change-session">
-                    <i class="fas fa-sliders-h me-2" aria-hidden="true"></i>Change session
-                </a>
+                @if(auth()->user()->canAccessAdminMenu('admin.settings'))
+                    <a href="{{ route('admin.registration.index') }}" class="btn btn-light users-change-session">
+                        <i class="fas fa-sliders-h me-2" aria-hidden="true"></i>Change session
+                    </a>
+                @endif
                 <div class="users-page-actions">
                     <button type="button" id="deleteSessionUsers" class="btn btn-outline-danger btn-sm" title="Delete all regular users in the selected session">
                         <i class="fas fa-trash-alt me-1" aria-hidden="true"></i>Delete Session Users

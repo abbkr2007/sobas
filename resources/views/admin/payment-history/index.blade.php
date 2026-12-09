@@ -11,7 +11,12 @@
 
         <form method="GET" action="{{ route($isAdmin ? 'payment-history.index' : 'my-payment-history.index') }}" class="history-filters">
             @if($isAdmin)
-                <p class="mb-0">Session: {{ $viewingSession ? $viewingSession->label : 'None selected' }} &middot; <a href="{{ route('admin.registration.index') }}">Change in Settings</a></p>
+                <p class="mb-0">
+                    Session: {{ $viewingSession ? $viewingSession->label : 'None selected' }}
+                    @if(auth()->user()->canAccessAdminMenu('admin.settings'))
+                        &middot; <a href="{{ route('admin.registration.index') }}">Change in Settings</a>
+                    @endif
+                </p>
             @endif
             <label class="history-search">
                 <span>Search payments</span>

@@ -15,7 +15,6 @@ class RegistrationSettingsController extends Controller
      */
     public function index()
     {
-        $this->authorizeAdmin();
         $registrationOpen = Setting::getSetting('registration_open', true);
         $closedMessage = Setting::getSetting('registration_closed_message', 'Application portal is currently closed. Please try again later.');
         $sessions = AcademicSession::orderByDesc('start_year')->get();
@@ -41,7 +40,6 @@ class RegistrationSettingsController extends Controller
      */
     public function toggle(Request $request)
     {
-        $this->authorizeAdmin();
         $currentStatus = Setting::getSetting('registration_open', true);
         $newStatus = !$currentStatus;
 
@@ -57,7 +55,6 @@ class RegistrationSettingsController extends Controller
      */
     public function update(Request $request)
     {
-        $this->authorizeAdmin();
         $request->validate([
             'registration_open' => 'required|boolean',
             'registration_closed_message' => 'required|string|max:500',
@@ -90,11 +87,6 @@ class RegistrationSettingsController extends Controller
         });
 
         return back()->with('success', 'Application settings updated successfully.');
-    }
-
-    private function authorizeAdmin(): void
-    {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
     }
 
 }

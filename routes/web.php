@@ -5,6 +5,7 @@ use App\Http\Controllers\Security\RolePermission;
 use App\Http\Controllers\Security\RoleController;
 use App\Http\Controllers\Security\PermissionController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\RegistrationSettingsController;
 use App\Http\Controllers\Admin\PaymentHistoryController;
 use Illuminate\Support\Facades\Mail;
@@ -79,35 +80,34 @@ Route::get('/clear', function () {
     Route::get('/confirmation-payment/callback', [ConfirmationPaymentController::class, 'callback'])->name('confirmation-payment.callback');
     Route::get('/slip', [SlipController::class, 'index'])->name('slip');
 
-    // Public Application Data Route (No Authentication Required)
-    Route::get('/applications-data', [ApplicationController::class, 'allApplicationsData'])->name('applications.data');
-
-    // Applicants Module (Temporarily Public for Testing)
-    Route::get('/applicants', [ApplicantController::class, 'index'])->name('applicants.index');
-    Route::get('/applicant/{id}', [ApplicantController::class, 'show'])->name('applicants.show');
-    Route::get('/applicant/{id}/details', [ApplicantController::class, 'details'])->name('applicants.details');
-    Route::post('/applicant/{id}/update-field', [ApplicantController::class, 'updateField'])->name('applicants.update-field');
-    Route::post('/applicants/{id}/update-status', [ApplicantController::class, 'updateStatus'])->name('applicants.update-status');
-    Route::get('/applicant/{id}/admission-letter', [ApplicantController::class, 'admissionLetter'])->name('applicants.admission-letter');
-    Route::get('/applicant/{id}/download-biodata', [ApplicantController::class, 'downloadBiodata'])->name('applicants.download-biodata');
-    Route::get('/applicants/simple', function() {
-        return view('applicants.simple');
-    })->name('applicants.simple');
-    Route::get('/applicants/export', [ApplicantController::class, 'export'])->name('applicants.export');
-    Route::get('/applicant/{id}/download-admission-letter', [ApplicantController::class, 'downloadAdmissionLetter'])->name('applicant.download-admission-letter');
-
-    // Admissions Module
-    Route::get('/admissions', [ApplicantController::class, 'admissionList'])->name('admissions.index');
-    Route::get('/admissions/export', [ApplicantController::class, 'exportAdmissions'])->name('admissions.export');
-    Route::post('/admissions/{id}/programme', [ApplicantController::class, 'updateOfferedProgramme'])->middleware('auth')->name('admissions.programme');
-    Route::post('/admissions/{id}/confirm', [ApplicantController::class, 'confirmAdmission'])->name('admissions.confirm');
-    
-    // Confirmations Module
-    Route::get('/confirmations', [ApplicantController::class, 'confirmationList'])->name('confirmations.index');
-    Route::get('/confirmations/export', [ApplicantController::class, 'exportConfirmations'])->name('confirmations.export');
-    Route::get('/applicant/{id}/download-confirmation-letter', [ApplicantController::class, 'downloadConfirmationLetter'])->name('applicant.download-confirmation-letter');
-
     Route::group(['middleware' => 'auth'], function () {
+
+    Route::middleware('admin.access:admin.applicants')->group(function () {
+        Route::get('/applications-data', [ApplicationController::class, 'allApplicationsData'])->name('applications.data');
+        Route::get('/applicants', [ApplicantController::class, 'index'])->name('applicants.index');
+        Route::get('/applicant/{id}', [ApplicantController::class, 'show'])->name('applicants.show');
+        Route::get('/applicant/{id}/details', [ApplicantController::class, 'details'])->name('applicants.details');
+        Route::post('/applicant/{id}/update-field', [ApplicantController::class, 'updateField'])->name('applicants.update-field');
+        Route::post('/applicants/{id}/update-status', [ApplicantController::class, 'updateStatus'])->name('applicants.update-status');
+        Route::get('/applicant/{id}/download-biodata', [ApplicantController::class, 'downloadBiodata'])->name('applicants.download-biodata');
+        Route::view('/applicants/simple', 'applicants.simple')->name('applicants.simple');
+        Route::get('/applicants/export', [ApplicantController::class, 'export'])->name('applicants.export');
+    });
+
+    Route::middleware('admin.access:admin.admissions')->group(function () {
+        Route::get('/admissions', [ApplicantController::class, 'admissionList'])->name('admissions.index');
+        Route::get('/admissions/export', [ApplicantController::class, 'exportAdmissions'])->name('admissions.export');
+        Route::post('/admissions/{id}/programme', [ApplicantController::class, 'updateOfferedProgramme'])->name('admissions.programme');
+        Route::post('/admissions/{id}/confirm', [ApplicantController::class, 'confirmAdmission'])->name('admissions.confirm');
+        Route::get('/applicant/{id}/admission-letter', [ApplicantController::class, 'admissionLetter'])->name('applicants.admission-letter');
+        Route::get('/applicant/{id}/download-admission-letter', [ApplicantController::class, 'downloadAdmissionLetter'])->name('applicant.download-admission-letter');
+    });
+
+    Route::middleware('admin.access:admin.confirmations')->group(function () {
+        Route::get('/confirmations', [ApplicantController::class, 'confirmationList'])->name('confirmations.index');
+        Route::get('/confirmations/export', [ApplicantController::class, 'exportConfirmations'])->name('confirmations.export');
+        Route::get('/applicant/{id}/download-confirmation-letter', [ApplicantController::class, 'downloadConfirmationLetter'])->name('applicant.download-confirmation-letter');
+    });
 
     Route::post('/confirmation-payment/checkout', [ConfirmationPaymentController::class, 'checkout'])->name('confirmation-payment.checkout');
     Route::get('/my-payment-history', [PaymentHistoryController::class, 'applicantIndex'])->name('my-payment-history.index');
@@ -119,34 +119,25 @@ Route::get('/clear', function () {
     Route::get('/application-preview/{id}', [ApplicationController::class, 'preview'])->name('application.preview');
     Route::get('/application/slip', [ApplicationController::class, 'slip'])->name('application.slip');
     Route::get('/applications/{id}/acknowledgment', [ApplicationController::class, 'show'])->name('applications.show');
-    // add users
-  
+    Route::middleware('admin.access:admin.users')->group(function () {
+        Route::get('/bulk-users/create', [BulkUserController::class, 'showBulkForm'])->name('bulk-users.create');
+        Route::post('/bulk-users/create', [BulkUserController::class, 'create'])->name('bulk-users.create');
+        Route::delete('/users/by-session', [UserController::class, 'destroyBySession'])->name('users.destroy-by-session');
+        Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
+        Route::resource('users', UserController::class);
+        Route::post('/users/inline-update', [UserController::class, 'inlineUpdate'])->name('users.inline-update');
+    });
 
- // Show bulk form
-Route::get('/bulk-users/create', [BulkUserController::class, 'showBulkForm'])->name('bulk-users.create');
+    Route::post('/academic-sessions/create', [BulkUserController::class, 'createSession'])
+        ->middleware('admin.access:admin.settings')->name('academic-sessions.create');
 
-// Handle bulk creation
-Route::post('/bulk-users/create', [BulkUserController::class, 'create'])->name('bulk-users.create');
-Route::post('/academic-sessions/create', [BulkUserController::class, 'createSession'])->name('academic-sessions.create');
-
-    
-     // Users Module
-     
-    Route::delete('/users/by-session', [UserController::class, 'destroyBySession'])->name('users.destroy-by-session');
-    Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
-    Route::resource('users', UserController::class);
-    Route::post('/users/inline-update', [UserController::class, 'inlineUpdate'])->name('users.inline-update');
-
-    
-
-    // Route::get('/users/get-branches/{zone_id}', [UserController::class, 'getBranches']);
-
-    // Permission Module
-
-
-    Route::get('/role-permission', [RolePermission::class, 'index'])->name('role.permission.list');
-    Route::resource('permission', PermissionController::class);
-    Route::resource('role', RoleController::class);
+    Route::middleware('admin.access')->group(function () {
+        Route::resource('admin-users', AdminUserController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::get('/role-permission', [RolePermission::class, 'index'])->name('role.permission.list');
+        Route::resource('permission', PermissionController::class);
+        Route::resource('role', RoleController::class);
+        Route::put('/role-permission-update', [RoleController::class, 'update'])->name('role-permission.update');
+    });
 
     // Dashboard Routes
     Route::get('/dashboard', [HomeController::class, 'index'])->name('dashboard');
@@ -161,12 +152,12 @@ Route::post('/academic-sessions/create', [BulkUserController::class, 'createSess
 
     Route::post('/documents', [DocumentController::class, 'store'])->name('document.store');
 
-    Route::put('/role-permission-update', [RoleController::class, 'update'])->name('role-permission.update');
-
-    // Admin Registration Settings Routes
-    Route::prefix('admin')->middleware('auth')->group(function () {
+    Route::prefix('admin')->middleware('admin.access:admin.payments')->group(function () {
         Route::get('/payment-history', [PaymentHistoryController::class, 'index'])->name('payment-history.index');
         Route::get('/payment-history/{source}/{id}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment-history.receipt');
+    });
+
+    Route::prefix('admin')->middleware('admin.access:admin.settings')->group(function () {
         Route::get('/registration-settings', [RegistrationSettingsController::class, 'index'])->name('admin.registration.index');
         Route::post('/registration-settings/toggle', [RegistrationSettingsController::class, 'toggle'])->name('admin.registration.toggle');
         Route::post('/registration-settings/update', [RegistrationSettingsController::class, 'update'])->name('admin.registration.update');

@@ -15,7 +15,7 @@ class UserController extends Controller
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $users = User::with('academicSession')
+            $users = User::where('user_type', 'user')->with('academicSession')
                 ->select(['id','mat_id','academic_session_id','first_name','last_name','email','phone_number','plain_password']);
 
             app(AcademicSessionService::class)->scope($users);
@@ -44,15 +44,13 @@ class UserController extends Controller
 
     public function export(Request $request)
     {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
-
         $data = $request->validate([
             'academic_session_id' => 'required|exists:academic_sessions,id',
         ]);
 
         $session = app(AcademicSessionService::class)->viewing();
         abort_unless($session && (int) $session->id === (int) $data['academic_session_id'], 409, 'The viewing session changed. Reload this page.');
-        $users = User::where('academic_session_id', $session->id)
+        $users = User::where('user_type', 'user')->where('academic_session_id', $session->id)
             ->orderBy('mat_id')
             ->get(['id', 'mat_id', 'first_name', 'last_name', 'email', 'phone_number', 'plain_password']);
 
@@ -81,9 +79,9 @@ class UserController extends Controller
 
 public function inlineUpdate(Request $request)
 {
-    try {
-        $user = app(AcademicSessionService::class)->scope(User::query())->findOrFail($request->id);
+    $user = app(AcademicSessionService::class)->scope(User::where('user_type', 'user'))->findOrFail($request->id);
 
+    try {
         // Allowed fields to update
         $allowed = ['mat_id','first_name','last_name','email','phone_number','plain_password'];
 
@@ -117,16 +115,7 @@ public function inlineUpdate(Request $request)
 
     public function destroy($id)
     {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
-
-        $user = app(AcademicSessionService::class)->scope(User::query())->findOrFail($id);
-        if ((int) $user->id === (int) auth()->id()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'You cannot delete your own account.',
-            ], 422);
-        }
-
+        $user = app(AcademicSessionService::class)->scope(User::where('user_type', 'user'))->findOrFail($id);
         $user->delete();
 
         return response()->json([
@@ -137,8 +126,6 @@ public function inlineUpdate(Request $request)
 
     public function destroyBySession(Request $request)
     {
-        abort_unless(auth()->check() && auth()->user()->user_type === 'admin', 403);
-
         $data = $request->validate([
             'academic_session_id' => 'required|exists:academic_sessions,id',
         ]);
