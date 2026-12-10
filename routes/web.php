@@ -18,6 +18,7 @@ use App\Http\Controllers\SlipController;
 use App\Http\Controllers\Auth\BulkUserController;
 use App\Http\Controllers\ApplicantController;
 use App\Http\Controllers\ConfirmationPaymentController;
+use App\Http\Controllers\StudentIdCardController;
 
 // Packages
 
@@ -107,6 +108,9 @@ Route::get('/clear', function () {
         Route::get('/confirmations', [ApplicantController::class, 'confirmationList'])->name('confirmations.index');
         Route::get('/confirmations/export', [ApplicantController::class, 'exportConfirmations'])->name('confirmations.export');
         Route::get('/applicant/{id}/download-confirmation-letter', [ApplicantController::class, 'downloadConfirmationLetter'])->name('applicant.download-confirmation-letter');
+        Route::get('/student-id-cards', [StudentIdCardController::class, 'index'])->name('student-id-cards.index');
+        Route::get('/student-id-cards/{id}/print', [StudentIdCardController::class, 'printCard'])
+            ->whereNumber('id')->name('student-id-cards.print');
     });
 
     Route::post('/confirmation-payment/checkout', [ConfirmationPaymentController::class, 'checkout'])->name('confirmation-payment.checkout');

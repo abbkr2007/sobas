@@ -3,12 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Application;
-use App\Http\Controllers\ApplicantController;
 use App\Models\ConfirmationFeePayment;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -161,14 +159,54 @@ class ConfirmationPaymentTest extends TestCase
         $this->assertSame(1000000, Setting::getSetting('confirmation_fee'));
     }
 
-    public function test_admissions_fee_filter_defaults_to_paid_and_allows_unpaid(): void
+    public function test_admissions_list_and_export_show_the_selected_confirmation_fee_status(): void
     {
-        $controller = new ApplicantController;
-        $paidView = $controller->admissionList(Request::create('/admissions'));
-        $unpaidView = $controller->admissionList(Request::create('/admissions?fee_status=unpaid'));
+        $paid = $this->admittedApplication();
+        $pending = $this->admittedApplication('MAT2600002');
+        $noPayment = $this->admittedApplication('MAT2600003');
+        foreach ([[$paid, 'success'], [$pending, 'pending']] as [$application, $status]) {
+            $user = $this->applicantUser($application->application_id);
+            ConfirmationFeePayment::create([
+                'application_id' => $application->id,
+                'user_id' => $user->id,
+                'reference' => 'CONF-' . $application->application_id,
+                'amount' => 1100000,
+                'currency' => 'NGN',
+                'status' => $status,
+            ]);
+        }
 
-        $this->assertSame('paid', $paidView->getData()['feeStatus']);
-        $this->assertSame('unpaid', $unpaidView->getData()['feeStatus']);
+        $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
+        $this->actingAs($admin);
+
+        $this->get('/admissions')->assertOk()->assertViewHas('feeStatus', 'paid')
+            ->assertSee('Confirmation Fee Paid')->assertSee('Confirmation Fee Not Paid');
+
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->getJson('/admissions', $headers)->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.application_id', $paid->application_id)
+            ->assertJsonPath('data.0.confirmation_fee_status', 'Paid');
+
+        $unpaid = $this->getJson('/admissions?fee_status=unpaid', $headers)->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.confirmation_fee_status', 'Not Paid')
+            ->assertJsonPath('data.1.confirmation_fee_status', 'Not Paid');
+        $this->assertEqualsCanonicalizing(
+            [$pending->application_id, $noPayment->application_id],
+            array_column($unpaid->json('data'), 'application_id')
+        );
+
+        $paidCsv = $this->get('/admissions/export')->assertOk()->streamedContent();
+        $this->assertStringContainsString($paid->application_id, $paidCsv);
+        $this->assertStringContainsString(',Paid,', $paidCsv);
+        $this->assertStringNotContainsString($pending->application_id, $paidCsv);
+
+        $unpaidCsv = $this->get('/admissions/export?fee_status=unpaid')->assertOk()->streamedContent();
+        $this->assertStringContainsString($pending->application_id, $unpaidCsv);
+        $this->assertStringContainsString($noPayment->application_id, $unpaidCsv);
+        $this->assertStringContainsString(',"Not Paid",', $unpaidCsv);
+        $this->assertStringNotContainsString($paid->application_id, $unpaidCsv);
     }
 
     public function test_submission_success_dashboard_shows_programme_payment_and_verification_notice(): void
@@ -222,20 +260,20 @@ class ConfirmationPaymentTest extends TestCase
         $this->assertSame('Confirmed', $application->fresh()->status);
     }
 
-    private function admittedApplication(): Application
+    private function admittedApplication(string $applicationId = 'MAT2600001'): Application
     {
         return Application::create([
-            'application_id' => 'MAT2600001',
+            'application_id' => $applicationId,
             'application_type' => 'Matric Science',
             'status' => 'Admitted',
             'email' => 'applicant@example.com',
         ]);
     }
 
-    private function applicantUser(): User
+    private function applicantUser(string $applicationId = 'MAT2600001'): User
     {
         return User::create([
-            'mat_id' => 'MAT2600001',
+            'mat_id' => $applicationId,
             'email' => 'applicant@example.com',
             'user_type' => 'user',
             'password' => 'test-password',

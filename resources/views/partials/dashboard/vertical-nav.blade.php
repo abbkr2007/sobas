@@ -42,39 +42,52 @@
     </li>
     @endif
 
-    @if(isset($sidebarMenus['admin.users']))
-    <!-- Users -->
+    @if(isset($sidebarMenus['admin.users']) || optional(auth()->user())->isFullAdmin())
+    @php
+        $adminAccountsActive = request()->routeIs('admin-users.*');
+        $applicantAccountsActive = request()->routeIs('users.*', 'bulk-users.*');
+        $userMenuActive = $adminAccountsActive || $applicantAccountsActive;
+        $userMenuId = 'user-menu-' . ($navigationContext ?? 'desktop');
+    @endphp
     <li class="nav-item">
-        <a class="nav-link {{ activeRoute(route('users.index')) }}"
-           href="{{ route('users.index') }}"
-           style="{{ activeRoute(route('users.index')) ? 'background: linear-gradient(135deg, #28a745 0%, #20c997 100%) !important; color:#fff !important; border-left:4px solid #20c997 !important; border-radius: 0 25px 25px 0 !important; margin: 4px 8px !important; box-shadow: 0 4px 15px rgba(40, 167, 69, 0.2) !important;' : 'color:#6c757d !important; margin: 4px 8px !important; border-radius: 0 25px 25px 0 !important; transition: all 0.3s ease !important;' }}"
-           onmouseover="if(!this.classList.contains('active')) { this.style.setProperty('background', 'rgba(40, 167, 69, 0.08)', 'important'); this.style.setProperty('color', '#28a745', 'important'); this.style.setProperty('transform', 'translateX(8px)', 'important'); }"
-           onmouseout="if(!this.classList.contains('active')) { this.style.setProperty('background', 'transparent', 'important'); this.style.setProperty('color', '#6c757d', 'important'); this.style.setProperty('transform', 'translateX(0)', 'important'); }">
-            <i class="icon" style="{{ activeRoute(route('users.index')) ? 'color:#fff !important;' : 'color:#6c757d !important;' }}">
-                <svg width="20" viewBox="0 0 24 24" fill="{{ activeRoute(route('users.index')) ? '#fff' : '#6c757d' }}">
-                    <path d="M11.949 12.467C14.285 12.467 16.158 10.583 16.158 8.234C16.158 5.883 14.285 4 11.949 4C9.613 4 7.74 5.883 7.74 8.234C7.74 10.583 9.613 12.467 11.949 12.467Z"></path>
-                    <path d="M11.949 14.54C8.499 14.54 5.588 15.104 5.588 17.28C5.588 19.456 8.518 20 11.949 20C15.399 20 18.31 19.436 18.31 17.261C18.31 15.084 15.38 14.54 11.949 14.54Z"></path>
-                </svg>
-            </i>
-            <span class="item-name" style="{{ activeRoute(route('users.index')) ? 'color:#fff !important; font-weight: 600 !important;' : 'color:#6c757d !important;' }}">Users</span>
-        </a>
-    </li>
-    @endif
-
-    @if(optional(auth()->user())->isFullAdmin())
-    <li class="nav-item">
-        <a class="nav-link {{ request()->routeIs('admin-users.*') ? 'active' : '' }}"
-           href="{{ route('admin-users.index') }}">
-            <i class="icon fas fa-user-shield" aria-hidden="true"></i>
-            <span class="item-name">Admin Users</span>
-        </a>
+        <button class="nav-link text-start {{ $userMenuActive ? 'active' : 'collapsed' }}"
+                type="button"
+                data-bs-toggle="collapse"
+                data-bs-target="#{{ $userMenuId }}"
+                aria-expanded="{{ $userMenuActive ? 'true' : 'false' }}"
+                aria-controls="{{ $userMenuId }}"
+                style="width:calc(100% - 16px); margin:4px 8px; border:0; border-radius:0 25px 25px 0; background:{{ $userMenuActive ? '#28a745' : 'transparent' }}; color:{{ $userMenuActive ? '#fff' : '#6c757d' }};">
+            <i class="icon fas fa-users" aria-hidden="true"></i>
+            <span class="item-name">User</span>
+            <svg class="ms-auto" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+            </svg>
+        </button>
+        <ul class="collapse list-unstyled ps-3 {{ $userMenuActive ? 'show' : '' }}" id="{{ $userMenuId }}">
+            @if(optional(auth()->user())->isFullAdmin())
+            <li class="nav-item">
+                <a class="nav-link {{ $adminAccountsActive ? 'active' : '' }}" href="{{ route('admin-users.index') }}">
+                    <i class="icon fas fa-user-shield" aria-hidden="true"></i>
+                    <span class="item-name">Admin</span>
+                </a>
+            </li>
+            @endif
+            @if(isset($sidebarMenus['admin.users']))
+            <li class="nav-item">
+                <a class="nav-link {{ $applicantAccountsActive ? 'active' : '' }}" href="{{ route('users.index') }}">
+                    <i class="icon fas fa-user" aria-hidden="true"></i>
+                    <span class="item-name">Applicant</span>
+                </a>
+            </li>
+            @endif
+        </ul>
     </li>
     @endif
 
     <!-- Enrollment -->
     @if(isset($sidebarMenus['admin.applicants']) || isset($sidebarMenus['admin.admissions']) || isset($sidebarMenus['admin.confirmations']))
     @php
-        $enrollmentActive = request()->routeIs('applicants.*', 'admissions.*', 'confirmations.*', 'applicant.*');
+        $enrollmentActive = request()->routeIs('applicants.*', 'admissions.*', 'confirmations.*', 'applicant.*', 'student-id-cards.*');
         $enrollmentMenuId = 'enrollment-menu-' . ($navigationContext ?? 'desktop');
     @endphp
     <li class="nav-item">
@@ -150,6 +163,13 @@
                         </svg>
                     </i>
                     <span class="item-name" style="{{ activeRoute(route('confirmations.index')) ? 'color:#fff !important; font-weight: 600 !important;' : 'color:#6c757d !important;' }}">Confirmation List</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('student-id-cards.*') ? 'active' : '' }}"
+                   href="{{ route('student-id-cards.index') }}">
+                    <i class="icon fas fa-id-card" aria-hidden="true"></i>
+                    <span class="item-name">Student ID Cards</span>
                 </a>
             </li>
             @endif

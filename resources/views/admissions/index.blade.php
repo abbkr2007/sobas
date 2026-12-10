@@ -1,9 +1,4 @@
 <x-app-layout :assets="['data-table']">
-    <!-- Ensure CSRF Token Meta Tag -->
-    @push('head')
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-    @endpush
-    
     <div class="container-fluid px-2 px-md-3 py-3">
         <!-- Responsive Button Container -->
         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3 mb-4">
@@ -27,8 +22,9 @@
                         @endforeach
                     </select>
                     <select name="fee_status" id="feeStatusFilter" class="form-select form-select-sm" aria-label="Confirmation fee payment status">
-                        <option value="paid" {{ $feeStatus === 'paid' ? 'selected' : '' }}>Fee paid</option>
-                        <option value="unpaid" {{ $feeStatus === 'unpaid' ? 'selected' : '' }}>Fee unpaid</option>
+                        @foreach($feeStatusLabels as $status => $label)
+                            <option value="{{ $status }}" {{ $feeStatus === $status ? 'selected' : '' }}>Confirmation Fee {{ $label }}</option>
+                        @endforeach
                     </select>
                 </form>
                 <a href="{{ route('admissions.export', ['programme' => $selectedProgramme, 'fee_status' => $feeStatus]) }}" id="exportCsv" class="btn btn-success btn-sm btn-md-normal">
@@ -38,26 +34,6 @@
                 </a>
             </div>
         </div>
-        
-        <!-- Debug CSRF Token -->
-        <script>
-            $(document).ready(function() {
-                // Ensure CSRF token is available
-                if (!$('meta[name="csrf-token"]').length) {
-                    $('head').append('<meta name="csrf-token" content="{{ csrf_token() }}">');
-                }
-                
-                // Set up AJAX defaults to include CSRF token
-                $.ajaxSetup({
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                    }
-                });
-                
-                let csrfToken = $('meta[name="csrf-token"]').attr('content');
-                console.log('CSRF Token:', csrfToken);
-            });
-        </script>
         
         <!-- Responsive Table Container -->
         <div class="table-responsive list-table-scroll">
@@ -70,6 +46,7 @@
                         <th class="text-nowrap">Programme offered</th>
                         <th class="text-nowrap">Gender</th>
                         <th class="text-nowrap">State / LGA</th>
+                        <th class="text-nowrap">Confirmation Fee</th>
                         <th class="text-nowrap">Actions</th>
                     </tr>
                 </thead>
@@ -132,10 +109,6 @@
             min-width: 76px !important;
             max-width: 76px !important;
             text-align: center !important;
-        }
-
-        .custom-table th:nth-child(7),
-        .custom-table td:nth-child(7) {
             position: sticky;
             right: 0;
             z-index: 3;
@@ -145,7 +118,7 @@
             box-shadow: -5px 0 8px -8px rgba(0, 0, 0, 0.7);
         }
 
-        .custom-table thead th:nth-child(7) {
+        .custom-table thead th:last-child {
             z-index: 4;
             background: #28a745;
         }
@@ -390,6 +363,7 @@
                             return [row.state, row.lga].filter(Boolean).join(' / ');
                         }
                     },
+                    { data: 'confirmation_fee_status', orderable: false, searchable: false },
                     { data: 'actions', name: 'actions', orderable: false }
                 ],
                 order: [[0, 'desc']]

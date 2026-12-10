@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AcademicSession;
 use App\Models\Application;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -33,7 +34,10 @@ class AdminMenuAccessTest extends TestCase
 
     public function test_full_admin_can_create_staff_with_access_to_only_the_selected_menu(): void
     {
-        $this->actingAs($this->fullAdmin)->get('/admin-users')->assertOk()->assertSee('Add Admin')->assertSee('Full access');
+        $this->actingAs($this->fullAdmin)->get('/admin-users')->assertOk()->assertSee('Add Admin')->assertSee('Full access')
+            ->assertSee('data-bs-target="#user-menu-desktop"', false)
+            ->assertSee('data-bs-target="#user-menu-mobile"', false)
+            ->assertSeeInOrder(['id="user-menu-desktop"', 'href="' . route('admin-users.index') . '"', 'href="' . route('users.index') . '"'], false);
         $this->get('/admin-users/create')->assertOk()->assertSee('Menu access');
         $staff = $this->createStaff(['admin.admissions']);
         $this->assertTrue(Hash::check('staff-password', $staff->password));
@@ -57,6 +61,7 @@ class AdminMenuAccessTest extends TestCase
         $this->get('/applicants')->assertForbidden();
         $this->get('/applicants/export')->assertForbidden();
         $this->get('/confirmations')->assertForbidden();
+        $this->get('/student-id-cards')->assertForbidden();
         $this->get('/admin/payment-history')->assertForbidden();
         $this->get('/admin/registration-settings')->assertForbidden();
         $this->get('/admin-users')->assertForbidden();
@@ -92,6 +97,9 @@ class AdminMenuAccessTest extends TestCase
 
         $this->actingAs($staff)->getJson('/users', ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->assertJsonPath('recordsTotal', 1)->assertJsonPath('data.0.id', $applicant->id);
+        $this->get('/users')->assertOk()
+            ->assertSee('id="user-menu-desktop"', false)
+            ->assertDontSee('href="' . route('admin-users.index') . '"', false);
         $this->postJson('/users/inline-update', ['id' => $applicant->id, 'column' => 'first_name', 'value' => 'Updated'])->assertOk();
         $this->assertSame('Updated', $applicant->fresh()->first_name);
         $this->postJson('/users/inline-update', ['id' => $this->fullAdmin->id, 'column' => 'plain_password', 'value' => 'changed'])
@@ -107,9 +115,60 @@ class AdminMenuAccessTest extends TestCase
         $this->actingAs($this->fullAdmin);
         $staff = $this->createStaff(['admin.applicants']);
         $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
-        $application = Application::create([
+        $application = $this->createApplicantRecord($applicant);
+
+        $this->actingAs($staff)->getJson('/applicant/' . $application->id . '/details')->assertOk();
+        $this->postJson('/applicants/' . $application->id . '/update-status', ['status' => 'Admitted'])->assertOk();
+        $this->getJson('/applicant/' . $application->id . '/details')->assertNotFound();
+        $this->get('/applications/' . $application->id . '/acknowledgment')->assertForbidden();
+        $this->postJson('/admissions/' . $application->id . '/confirm')->assertForbidden();
+        $this->assertSame('Admitted', $application->fresh()->status);
+    }
+
+    public function test_student_id_cards_require_confirmation_and_follow_the_viewed_session(): void
+    {
+        $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
+        $admitted = $this->createApplicantRecord($applicant, 'Admitted');
+        $pending = $this->createApplicantRecord(User::factory()->create(['academic_session_id' => $this->session->id]));
+        $oldSession = AcademicSession::create(['start_year' => 2025, 'end_year' => 2026, 'is_active' => false]);
+        $oldStudent = $this->createApplicantRecord(User::factory()->create(['academic_session_id' => $oldSession->id]), 'Confirmed');
+        $printUrl = route('student-id-cards.print', $admitted->id, false);
+
+        $this->actingAs($this->fullAdmin)->get('/student-id-cards')->assertOk()->assertSee('No confirmed students found.');
+        $this->get($printUrl)->assertNotFound();
+        $this->get(route('student-id-cards.print', $pending->id, false))->assertNotFound();
+        $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertNotFound();
+        $this->assertNull($admitted->fresh()->confirmation_number);
+
+        $this->postJson(route('admissions.confirm', $admitted->id, false))->assertOk();
+        $studentNumber = $admitted->fresh()->confirmation_number;
+        $this->assertNotEmpty($studentNumber);
+        $this->get('/student-id-cards?search=' . $studentNumber)->assertOk()
+            ->assertSee($admitted->application_id)->assertSee($studentNumber)
+            ->assertDontSee($pending->application_id)->assertDontSee($oldStudent->application_id);
+        $this->get($printUrl)->assertOk()
+            ->assertSee('Print ID Card')->assertSee($applicant->full_name)
+            ->assertSee($studentNumber)->assertSee($this->session->label);
+
+        $staff = $this->createStaff(['admin.confirmations']);
+        $this->actingAs($staff)->get('/student-id-cards')->assertOk()->assertSee($admitted->application_id);
+        $this->get($printUrl)->assertOk();
+
+        Setting::setSetting('viewing_academic_session_id', $oldSession->id, 'integer');
+        $this->get('/student-id-cards')->assertOk()
+            ->assertSee($oldStudent->application_id)->assertDontSee($admitted->application_id);
+        $this->get($printUrl)->assertNotFound();
+        $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertOk()->assertSee($oldSession->label);
+
+        $this->actingAs($applicant)->get('/student-id-cards')->assertForbidden();
+        $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertForbidden();
+    }
+
+    private function createApplicantRecord(User $applicant, string $status = 'Pending'): Application
+    {
+        return Application::create([
             'application_id' => $applicant->mat_id,
-            'academic_session_id' => $this->session->id,
+            'academic_session_id' => $applicant->academic_session_id,
             'firstname' => $applicant->first_name,
             'surname' => $applicant->last_name,
             'email' => $applicant->email,
@@ -120,15 +179,8 @@ class AdminMenuAccessTest extends TestCase
             'lga' => 'Sabon Gari',
             'country' => 'Nigeria',
             'application_type' => 'Matric Science',
-            'status' => 'Pending',
+            'status' => $status,
         ]);
-
-        $this->actingAs($staff)->getJson('/applicant/' . $application->id . '/details')->assertOk();
-        $this->postJson('/applicants/' . $application->id . '/update-status', ['status' => 'Admitted'])->assertOk();
-        $this->getJson('/applicant/' . $application->id . '/details')->assertNotFound();
-        $this->get('/applications/' . $application->id . '/acknowledgment')->assertForbidden();
-        $this->postJson('/admissions/' . $application->id . '/confirm')->assertForbidden();
-        $this->assertSame('Admitted', $application->fresh()->status);
     }
 
     private function createStaff(array $menus): User
