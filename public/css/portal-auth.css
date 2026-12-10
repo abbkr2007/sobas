@@ -196,6 +196,19 @@
     text-underline-offset: 3px;
 }
 
+.portal-auth-guide-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    margin-top: 4px;
+    font-size: .88rem;
+}
+
+#registration-form,
+#how-to-apply {
+    scroll-margin-top: 16px;
+}
+
 .portal-auth-form .portal-button,
 .portal-auth-card__action {
     min-height: 49px;
@@ -287,13 +300,13 @@
     margin: 0 0 17px;
     padding-top: 20px;
     border-top: 1px solid rgba(228, 246, 235, .24);
-    font-size: .95rem;
-    font-weight: 650;
+    font-size: 1.2rem;
+    font-weight: 700;
 }
 
 .portal-campus__guide ol {
     display: grid;
-    gap: 16px;
+    gap: 12px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -302,6 +315,8 @@
 
 .portal-campus__guide li {
     position: relative;
+    min-height: 27px;
+    padding-block: 3px;
     padding-inline-start: 38px;
     counter-increment: application-step;
     color: #d7e7df;
@@ -311,6 +326,7 @@
 
 .portal-campus__guide li::before {
     position: absolute;
+    inset-block-start: 0;
     inset-inline-start: 0;
     display: grid;
     place-items: center;
@@ -325,12 +341,26 @@
     content: counter(application-step);
 }
 
-.portal-campus__guide li strong {
-    display: block;
-    margin-bottom: 2px;
+.portal-campus__guide strong,
+.portal-campus__guide a {
     color: #fff;
-    font-size: .92rem;
     font-weight: 650;
+}
+
+.portal-campus__guide a {
+    text-underline-offset: 3px;
+}
+
+.portal-campus__guide a:focus-visible {
+    outline-color: #b7ebcb;
+}
+
+.portal-campus__guide-return {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    margin-top: 10px;
+    font-size: .88rem;
 }
 
 .portal-auth-footer {
@@ -342,6 +372,7 @@
 
 @media (min-width: 54rem) {
     .portal-auth-grid--with-guide {
+        align-items: start;
         padding-block: clamp(28px, 3.5vw, 46px);
     }
 

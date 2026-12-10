@@ -33,6 +33,9 @@
                     </span>
                     <h1 id="auth-title">{{ $title }}</h1>
                     <p>{{ $description }}</p>
+                    @isset($guide)
+                        <a class="portal-auth-link portal-auth-guide-link" href="#how-to-apply">Read how to apply</a>
+                    @endisset
                 </header>
 
                 @foreach (['status', 'success', 'error'] as $messageType)
@@ -54,7 +57,7 @@
                 <p>School of Basic and<br class="portal-campus__break"> Advanced Studies</p>
             </div>
             @isset($guide)
-                <div class="portal-campus__guide">
+                <div id="how-to-apply" class="portal-campus__guide" tabindex="-1">
                     {{ $guide }}
                 </div>
             @endisset

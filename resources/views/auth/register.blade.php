@@ -5,21 +5,37 @@
         <h2>How to apply</h2>
         <ol role="list">
             <li>
-                <strong>Purchase an application form</strong>
-                Enter your details and complete payment through Paystack.
+                Start your online application on the <a href="#registration-form">SOBAS admissions portal</a>.
             </li>
             <li>
-                <strong>Sign in to the admissions portal</strong>
-                Use the matric number and password on your payment slip or in your email.
+                Enter your <strong>first name, last name, email address and mobile number</strong>. Check that your details are correct.
             </li>
             <li>
-                <strong>Submit your application</strong>
-                Complete the form, download your biodata slip and check your dashboard for an admission decision.
+                Select <strong>Continue to payment</strong> to purchase the application form through Paystack.
+            </li>
+            <li>
+                After successful payment, your <strong>matric number and password</strong> will appear on your payment slip. Keep the slip for your records.
+            </li>
+            <li>
+                Check your registered email for a copy of your sign-in details. You can also download your receipt from <strong>Payment History</strong> after signing in.
+            </li>
+            <li>
+                <a href="{{ route('login') }}">Sign in</a> with your matric number and password to open the full application form.
+            </li>
+            <li>
+                Complete all required fields in the application form and check that your information is accurate.
+            </li>
+            <li>
+                Review your entries, submit the form, then <strong>download and print your biodata slip</strong> for your records.
+            </li>
+            <li>
+                After submitting, check your dashboard for the school’s admission decision.
             </li>
         </ol>
+        <a class="portal-campus__guide-return" href="#registration-form">Back to registration form</a>
     </x-slot>
 
-    <form class="portal-auth-form" method="POST" action="{{ route('register') }}">
+    <form id="registration-form" class="portal-auth-form" method="POST" action="{{ route('register') }}" tabindex="-1">
         @csrf
         <div class="portal-auth-form__row">
             <x-portal-auth-field name="first_name" label="First name" autocomplete="given-name" maxlength="255" />
