@@ -41,6 +41,8 @@ class AppLayout extends Component
             case 'simple':
                 return view('layouts.dashboard.simple');
             break;
+            case 'portal':
+                return view('layouts.dashboard.portal');
             default:
                 return view('layouts.dashboard.dashboard');
             break;

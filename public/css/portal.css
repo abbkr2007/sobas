@@ -1,0 +1,189 @@
+.portal-auth,
+.portal-workspace {
+    --portal-canvas: #f3f6f3;
+    --portal-surface: #ffffff;
+    --portal-ink: #142d26;
+    --portal-muted: #52655e;
+    --portal-border: #dce6df;
+    --portal-accent: #15644e;
+    --portal-accent-hover: #104d3c;
+    --portal-soft: #e8f2ec;
+    --portal-pine: #123e32;
+    --portal-focus: #29846b;
+    --portal-radius: 16px;
+    --portal-shadow: 0 3px 12px rgba(21, 49, 39, .04);
+    --portal-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--portal-ink);
+    font-family: var(--portal-font);
+    background: var(--portal-canvas);
+}
+
+:is(.portal-auth, .portal-workspace) :is(a, button, input, select, summary):focus-visible {
+    outline: 2px solid var(--portal-focus);
+    outline-offset: 3px;
+}
+
+.portal-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    color: var(--portal-ink);
+    line-height: 1.3;
+    text-decoration: none;
+}
+
+.portal-brand:hover {
+    color: var(--portal-ink);
+}
+
+.portal-brand__crest {
+    display: block;
+    flex: none;
+    object-fit: contain;
+}
+
+.portal-brand strong,
+.portal-brand small {
+    display: block;
+}
+
+.portal-brand strong {
+    font-size: 1.04rem;
+    font-weight: 750;
+    letter-spacing: -.025em;
+}
+
+.portal-brand small {
+    margin-top: 3px;
+    color: var(--portal-muted);
+    font-size: .76rem;
+}
+
+.portal-icon {
+    display: inline-block;
+    flex: none;
+    vertical-align: middle;
+}
+
+.portal-icon-tile {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    background: var(--portal-soft);
+    color: var(--portal-accent);
+}
+
+.portal-icon-tile .portal-icon {
+    filter: brightness(0) saturate(100%) invert(27%) sepia(41%) saturate(1200%) hue-rotate(119deg) brightness(94%) contrast(92%);
+}
+
+.portal-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    cursor: pointer;
+    font: 650 .9rem/1.35 var(--portal-font);
+    text-align: center;
+    text-decoration: none;
+    transition: background-color .15s, border-color .15s;
+}
+
+.portal-button--primary {
+    background: var(--portal-accent);
+    border-color: var(--portal-accent);
+    color: #fff;
+}
+
+.portal-button--primary:hover {
+    background: var(--portal-accent-hover);
+    border-color: var(--portal-accent-hover);
+    color: #fff;
+}
+
+.portal-button--primary .portal-icon {
+    filter: brightness(0) invert(1);
+}
+
+.portal-button--secondary {
+    background: var(--portal-surface);
+    border-color: var(--portal-border);
+    color: var(--portal-ink);
+}
+
+.portal-button--secondary:hover {
+    background: var(--portal-soft);
+    color: var(--portal-ink);
+}
+
+.portal-message {
+    padding: 13px 15px;
+    border: 1px solid #d0e7d8;
+    border-radius: 9px;
+    background: #edf7f0;
+    color: #20523e;
+    font-size: .9rem;
+    line-height: 1.5;
+}
+
+.portal-message--error {
+    border-color: #efcece;
+    background: #fdf1f0;
+    color: #991f27;
+}
+
+.portal-nav .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 44px;
+    border-radius: 8px;
+    color: var(--portal-muted, #52655e);
+    font-size: .9rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.portal-nav .nav-link:is(:hover, .active, [aria-expanded="true"]) {
+    color: var(--portal-ink, #142d26);
+    background: var(--portal-soft, #e8f2ec);
+}
+
+.portal-nav__group {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    text-align: start;
+}
+
+.portal-nav__chevron {
+    margin-inline-start: auto;
+}
+
+.portal-nav__group[aria-expanded="true"] .portal-nav__chevron {
+    transform: rotate(180deg);
+}
+
+.portal-nav__nested {
+    margin: 4px 0 6px 10px;
+    padding-inline-start: 8px;
+    border-inline-start: 1px solid var(--portal-border, #dce6df);
+}
+
+.professional-sidebar .portal-nav .nav-link:is(.active, [aria-expanded="true"]) .portal-icon {
+    filter: brightness(0) invert(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .portal-button {
+        transition: none;
+    }
+}

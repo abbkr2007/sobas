@@ -53,6 +53,6 @@
     var csrfToken = "{{ csrf_token() }}";
 </script>
 <script src="{{ asset('js/custom.js') }}"></script>
-<script src="{{asset('js/hope-ui.js') }}"></script>
+<script src="{{ asset('js/hope-ui.js?v=1.2.1') }}"></script>
 <script src="{{asset('js/modelview.js')}}"></script>
 
