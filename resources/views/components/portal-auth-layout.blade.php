@@ -9,7 +9,7 @@
     <title>{{ $title }} | SOBAS Admissions</title>
     <link rel="icon" href="{{ asset('images/favicon.png') }}" type="image/png">
     <link rel="stylesheet" href="{{ asset('css/portal.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/portal-auth.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/portal-auth.css?v=2') }}">
 </head>
 <body class="portal-auth">
     <header class="portal-auth-topbar">
@@ -34,7 +34,9 @@
                     <h1 id="auth-title">{{ $title }}</h1>
                     <p>{{ $description }}</p>
                     @isset($guide)
-                        <a class="portal-auth-link portal-auth-guide-link" href="#how-to-apply">Read how to apply</a>
+                        <a class="portal-auth-link portal-auth-guide-link" href="#how-to-apply">
+                            Read how to apply <x-portal-icon name="Arrow - Down 2" size="16" />
+                        </a>
                     @endisset
                 </header>
 
@@ -54,12 +56,14 @@
         <aside class="portal-campus" aria-label="School of Basic and Advanced Studies">
             <div class="portal-campus__photo">
                 <img src="{{ asset('images/dashboard/maxresdefault.jpg') }}" alt="Entrance to Usmanu Danfodiyo University, Sokoto" width="1067" height="720">
-                <p>School of Basic and<br class="portal-campus__break"> Advanced Studies</p>
+                @unless(isset($guide))
+                    <p>School of Basic and<br class="portal-campus__break"> Advanced Studies</p>
+                @endunless
             </div>
             @isset($guide)
-                <div id="how-to-apply" class="portal-campus__guide" tabindex="-1">
+                <section id="how-to-apply" class="portal-campus__guide" aria-labelledby="application-guide-title" tabindex="-1">
                     {{ $guide }}
-                </div>
+                </section>
             @endisset
         </aside>
     </div>

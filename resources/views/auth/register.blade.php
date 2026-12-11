@@ -2,7 +2,10 @@
                       description="Enter your details to purchase an application form."
                       icon="Paper Plus" alternate="login">
     <x-slot name="guide">
-        <h2>How to apply</h2>
+        <header>
+            <h2 id="application-guide-title">How to apply</h2>
+            <p>School of Basic and Advanced Studies</p>
+        </header>
         <ol role="list">
             <li>
                 Start your online application on the <a href="#registration-form">SOBAS admissions portal</a>.
@@ -32,7 +35,9 @@
                 After submitting, check your dashboard for the school’s admission decision.
             </li>
         </ol>
-        <a class="portal-campus__guide-return" href="#registration-form">Back to registration form</a>
+        <a class="portal-button portal-button--secondary portal-campus__guide-return" href="#registration-form">
+            <x-portal-icon name="Arrow - Up" size="16" /> Back to registration form
+        </a>
     </x-slot>
 
     <form id="registration-form" class="portal-auth-form" method="POST" action="{{ route('register') }}" tabindex="-1">
