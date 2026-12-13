@@ -6,13 +6,14 @@ use Illuminate\View\Component;
 
 class AppLayout extends Component
 {
-    public $layout, $dir, $assets;
+    public $layout, $dir, $assets, $title;
 
-    public function __construct($layout = '', $dir=false, $assets = [])
+    public function __construct($layout = '', $dir = false, $assets = [], $title = 'Admissions portal')
     {
         $this->layout = $layout;
         $this->dir = $dir;
         $this->assets = $assets;
+        $this->title = $title;
     }
 
     /**
@@ -22,7 +23,9 @@ class AppLayout extends Component
      */
     public function render()
     {
-        switch($this->layout){
+        $layout = $this->layout ?: (auth()->check() ? 'portal' : 'dashboard');
+
+        switch($layout){
             case 'horizontal':
                 return view('layouts.dashboard.horizontal');
             break;

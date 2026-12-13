@@ -96,7 +96,7 @@
                 <img src="{{ asset('images/logo.png') }}" class="logo" alt="Logo">
                 <div class="title">Bio Data Form</div>
                 <div class="fullname">Full Name: <strong>{{ $application->surname }} {{ $application->firstname }} {{ $application->middlename }}</strong></div>
-                 <div class="fullname">Application Type: <strong>{{ $application->application_type }}</strong></div>
+                 <div class="fullname">Programme: <strong>{{ $application->programme_name }}</strong></div>
                 <div class="subtitle">Application ID: <strong>{{ $application->application_id }}</strong></div>
             </div>
             <img src="{{ asset($application->photo) }}" class="photo" alt="Photo">

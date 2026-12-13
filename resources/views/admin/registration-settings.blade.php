@@ -1,10 +1,9 @@
-<x-app-layout :assets="$assets ?? []">
+<x-app-layout title="Application control" :assets="$assets ?? []">
     <div class="container-fluid px-3 px-md-4">
         <div class="application-settings-page">
             <div class="settings-header">
                 <div>
-                    <p class="settings-eyebrow mb-1">Admin Control</p>
-                    <h4 class="settings-title mb-1">Application Control</h4>
+                    <h1 class="portal-page-title mb-1">Application control</h1>
                     <p class="settings-subtitle mb-0">Manage portal access, academic sessions, and applicant fees.</p>
                 </div>
                 <span class="settings-state {{ $registrationOpen ? 'is-open' : 'is-closed' }}">
@@ -12,20 +11,6 @@
                     {{ $registrationOpen ? 'Open' : 'Closed' }}
                 </span>
             </div>
-
-            @if (session('success'))
-                <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" role="alert">
-                    <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            @endif
-
-            @if (session('error'))
-                <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert">
-                    <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-            @endif
 
             <div class="row g-4 mb-4">
                 <div class="col-lg-7">
@@ -86,14 +71,13 @@
                 </button>
             </nav>
 
-            <form method="POST" action="{{ route('admin.registration.update') }}" id="applicationControlForm" novalidate>
+            <form method="POST" action="{{ route('admin.registration.update') }}" id="applicationControlForm" novalidate
+                  data-initial-step="{{ $errors->hasAny(['application_fee_naira', 'administration_fee_naira', 'confirmation_fee_naira', 'tuition_fees_naira', 'tuition_fees_naira.*']) ? 3 : ($errors->hasAny(['academic_session_id', 'viewing_academic_session_id', 'new_session_start_year']) ? 2 : 1) }}">
                 @csrf
 
                 <section class="settings-panel settings-section form-panel mb-4 wizard-pane" id="portal-access-step" role="tabpanel" aria-labelledby="wizard-tab-1" data-step-panel="1">
                     <div class="section-heading">
-                        <span class="section-number">01</span>
                         <div>
-                            <p class="panel-label mb-1">Portal Access</p>
                             <h5 class="panel-title mb-1" id="portal-access-heading" tabindex="-1">Application availability</h5>
                             <p class="panel-text mb-0">Choose whether new applicants can submit applications and set the message shown while the portal is closed.</p>
                         </div>
@@ -107,13 +91,13 @@
                                     <p class="text-muted small mb-0">Turn this off to show the closed-page message.</p>
                                 </div>
                                 <div class="form-check form-switch mb-0">
-                                    <input class="form-check-input" type="checkbox" name="registration_open" id="registrationOpen" value="1" {{ $registrationOpen ? 'checked' : '' }}>
+                                    <input class="form-check-input" type="checkbox" name="registration_open" id="registrationOpen" value="1" {{ old('registration_open', $registrationOpen) ? 'checked' : '' }}>
                                 </div>
                             </div>
                         </div>
                         <div class="col-lg-7">
                             <label class="form-label fw-bold" for="closedMessage">Closed-page message</label>
-                            <textarea class="form-control" name="registration_closed_message" id="closedMessage" rows="3" required>{{ $closedMessage }}</textarea>
+                            <textarea class="form-control" name="registration_closed_message" id="closedMessage" rows="3" required>{{ old('registration_closed_message', $closedMessage) }}</textarea>
                             @error('registration_closed_message')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                     </div>
@@ -124,9 +108,7 @@
 
                 <section class="settings-panel settings-section form-panel mb-4 wizard-pane" id="academic-sessions-step" role="tabpanel" aria-labelledby="wizard-tab-2" data-step-panel="2">
                     <div class="section-heading">
-                        <span class="section-number">02</span>
                         <div>
-                            <p class="panel-label mb-1">Academic Sessions</p>
                             <h5 class="panel-title mb-1" id="academic-sessions-heading" tabindex="-1">Registration and admin view</h5>
                             <p class="panel-text mb-0">Set the session for new registrations separately from the session administrators are currently viewing.</p>
                         </div>
@@ -137,14 +119,15 @@
                             <select class="form-select" name="academic_session_id" id="academicSession">
                                 <option value="">Keep current session</option>
                                 @foreach($sessions as $session)
-                                    <option value="{{ $session->id }}" {{ optional($activeSession)->id === $session->id ? 'selected' : '' }}>{{ $session->label }}{{ $session->is_active ? ' (Active)' : '' }}</option>
+                                    <option value="{{ $session->id }}" {{ (string) old('academic_session_id', optional($activeSession)->id) === (string) $session->id ? 'selected' : '' }}>{{ $session->label }}{{ $session->is_active ? ' (Active)' : '' }}</option>
                                 @endforeach
                             </select>
                             <div class="form-text">New applicants are assigned to this session.</div>
+                            @error('academic_session_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-lg-6">
                             <label class="form-label fw-bold" for="newSessionYear">Create a session</label>
-                            <input class="form-control" type="number" name="new_session_start_year" id="newSessionYear" min="2000" max="2100" placeholder="2026">
+                            <input class="form-control" type="number" name="new_session_start_year" id="newSessionYear" min="2000" max="2100" value="{{ old('new_session_start_year') }}">
                             <div class="form-text">Creates a session without changing registration settings.</div>
                             @error('new_session_start_year')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
@@ -168,31 +151,52 @@
 
                 <section class="settings-panel settings-section form-panel mb-4 wizard-pane" id="payment-fees-step" role="tabpanel" aria-labelledby="wizard-tab-3" data-step-panel="3">
                     <div class="section-heading">
-                        <span class="section-number">03</span>
                         <div>
-                            <p class="panel-label mb-1">Payment Fees</p>
-                            <h5 class="panel-title mb-1" id="payment-fees-heading" tabindex="-1">Applicant charges</h5>
-                            <p class="panel-text mb-0">Set the amounts used at checkout. Values are entered in naira.</p>
+                            <h5 class="panel-title mb-1" tabindex="-1">Application and confirmation fees</h5>
+                            <p class="panel-text mb-0">Enter checkout amounts in naira.</p>
                         </div>
                     </div>
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label class="form-label fw-bold" for="applicationFee">Application fee (NGN)</label>
-                            <input class="form-control" type="number" name="application_fee_naira" id="applicationFee" min="0.01" max="1000000" step="0.01" value="{{ number_format($applicationFee / 100, 2, '.', '') }}" required>
+                            <input class="form-control" type="number" name="application_fee_naira" id="applicationFee" min="0.01" max="1000000" step="0.01" value="{{ old('application_fee_naira', number_format($applicationFee / 100, 2, '.', '')) }}" required>
                             @error('application_fee_naira')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-bold" for="administrationFee">Administration fee (NGN)</label>
-                            <input class="form-control" type="number" name="administration_fee_naira" id="administrationFee" min="0.01" max="1000000" step="0.01" value="{{ number_format($administrationFee / 100, 2, '.', '') }}" required>
+                            <input class="form-control" type="number" name="administration_fee_naira" id="administrationFee" min="0.01" max="1000000" step="0.01" value="{{ old('administration_fee_naira', number_format($administrationFee / 100, 2, '.', '')) }}" required>
                             @error('administration_fee_naira')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-4">
                             <label class="form-label fw-bold" for="confirmationFee">Confirmation fee (NGN)</label>
-                            <input class="form-control" type="number" name="confirmation_fee_naira" id="confirmationFee" min="0.01" max="1000000" step="0.01" value="{{ number_format($confirmationFee / 100, 2, '.', '') }}" required>
-                            <div class="form-text">Charged after admission. Default: ₦10,000.</div>
+                            <input class="form-control" type="number" name="confirmation_fee_naira" id="confirmationFee" min="0.01" max="1000000" step="0.01" value="{{ old('confirmation_fee_naira', number_format($confirmationFee / 100, 2, '.', '')) }}" required>
+                            <div class="form-text">Charged after admission.</div>
                             @error('confirmation_fee_naira')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                     </div>
+                    <fieldset class="tuition-settings mt-4 pt-4" aria-describedby="tuition-settings-help">
+                        <legend class="panel-title mb-1">Programme tuition fees (NGN)</legend>
+                        <p class="panel-text" id="tuition-settings-help">Applicants see these amounts when choosing a programme. Leave an amount blank to show “To be announced”.</p>
+                        @error('tuition_fees_naira')<p class="text-danger small" role="alert">{{ $message }}</p>@enderror
+                        <div class="row g-3">
+                            @foreach ($tuitionFees as $programme => $amount)
+                                @php
+                                    $fieldId = 'tuition-fee-' . $loop->iteration;
+                                    $errorKey = 'tuition_fees_naira.' . $programme;
+                                    $value = old($errorKey, $amount === null ? '' : number_format($amount / 100, 2, '.', ''));
+                                @endphp
+                                <div class="col-sm-6 col-xl-4">
+                                    <label class="form-label" for="{{ $fieldId }}">{{ $programme }}</label>
+                                    <input class="form-control @error($errorKey) is-invalid @enderror" id="{{ $fieldId }}"
+                                           name="tuition_fees_naira[{{ $programme }}]" type="number" inputmode="decimal"
+                                           min="0" max="{{ \App\Models\ProgrammeTuitionFee::MAX_NAIRA }}" step="0.01"
+                                           value="{{ is_scalar($value) ? $value : '' }}"
+                                           @error($errorKey) aria-invalid="true" aria-describedby="{{ $fieldId }}-error" @enderror>
+                                    @error($errorKey)<div class="invalid-feedback" id="{{ $fieldId }}-error">{{ $message }}</div>@enderror
+                                </div>
+                            @endforeach
+                        </div>
+                    </fieldset>
                     <div class="wizard-actions">
                         <button type="button" class="btn btn-light wizard-back" data-previous-step="2"><i class="fas fa-arrow-left me-2"></i>Back</button>
                         <div class="settings-actions">
@@ -213,34 +217,36 @@
             padding: 18px 0 28px;
         }
 
+        .tuition-settings {
+            min-inline-size: 0;
+            border-block-start: 1px solid var(--portal-border);
+        }
+
+        .tuition-settings legend {
+            float: none;
+            width: auto;
+        }
+
+        .settings-header,
+        .settings-panel {
+            padding: 24px;
+            border-radius: var(--portal-radius);
+            background: var(--portal-surface);
+            border: 1px solid var(--portal-border);
+            box-shadow: var(--portal-shadow);
+        }
+
         .settings-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
             margin-bottom: 24px;
-            padding: 22px 24px;
-            border-radius: 8px;
-            background: #ffffff;
-            border: 1px solid #e8edf3;
-            box-shadow: 0 8px 22px rgba(17, 24, 39, 0.06);
-        }
-
-        .settings-eyebrow {
-            color: #198754;
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-        }
-
-        .settings-title {
-            color: #1f2937;
-            font-weight: 700;
         }
 
         .settings-subtitle,
         .panel-text {
-            color: #6b7280;
+            color: var(--portal-muted);
             font-size: 14px;
             line-height: 1.6;
         }
@@ -268,15 +274,6 @@
 
         .settings-panel {
             height: 100%;
-            padding: 24px;
-            border-radius: 8px;
-            background: #ffffff;
-            border: 1px solid #e8edf3;
-            box-shadow: 0 8px 22px rgba(17, 24, 39, 0.06);
-        }
-
-        .settings-section {
-            box-shadow: 0 3px 12px rgba(17, 24, 39, 0.035);
         }
 
         .settings-wizard-nav {
@@ -284,9 +281,9 @@
             grid-template-columns: repeat(3, minmax(0, 1fr));
             margin-bottom: 18px;
             overflow: hidden;
-            border: 1px solid #dce5e3;
+            border: 1px solid var(--portal-border);
             border-radius: 8px;
-            background: #fff;
+            background: var(--portal-surface);
         }
 
         .wizard-step {
@@ -296,18 +293,17 @@
             min-height: 62px;
             padding: 10px 14px;
             border: 0;
-            border-right: 1px solid #e8eeec;
-            background: #fff;
-            color: #62736f;
+            border-inline-end: 1px solid var(--portal-border);
+            background: var(--portal-surface);
+            color: var(--portal-muted);
             font-size: 13px;
             font-weight: 600;
             text-align: left;
             cursor: pointer;
         }
 
-        .wizard-step:last-child { border-right: 0; }
-        .wizard-step:hover { background: #f6faf8; color: #176c59; }
-        .wizard-step.is-active { background: #edf6f1; color: #145c4b; }
+        .wizard-step:last-child { border-inline-end: 0; }
+        .wizard-step:hover, .wizard-step.is-active { background: var(--portal-soft); color: var(--portal-ink); }
         .wizard-step-number {
             display: inline-flex;
             width: 30px;
@@ -315,15 +311,15 @@
             flex: 0 0 30px;
             align-items: center;
             justify-content: center;
-            border: 1px solid #d4e2dc;
+            border: 1px solid var(--portal-border);
             border-radius: 50%;
-            background: #fff;
-            color: #687b75;
+            background: var(--portal-surface);
+            color: var(--portal-muted);
             font-size: 10px;
         }
-        .wizard-step.is-active .wizard-step-number { border-color: #176c59; background: #176c59; color: #fff; }
+        .wizard-step.is-active .wizard-step-number { border-color: var(--portal-accent); background: var(--portal-accent); color: #fff; }
         .wizard-pane[hidden] { display: none !important; }
-        .wizard-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:24px; padding-top:18px; border-top:1px solid #edf1f0; }
+        .wizard-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:24px; padding-top:18px; border-top:1px solid var(--portal-border); }
         .wizard-actions-end { justify-content:flex-end; }
 
         .section-heading {
@@ -332,21 +328,7 @@
             gap: 14px;
             margin-bottom: 22px;
             padding-bottom: 16px;
-            border-bottom: 1px solid #edf1f0;
-        }
-
-        .section-number {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 34px;
-            height: 34px;
-            flex: 0 0 34px;
-            border-radius: 6px;
-            background: #e8f3ee;
-            color: #176c59;
-            font-size: 12px;
-            font-weight: 700;
+            border-bottom: 1px solid var(--portal-border);
         }
 
         .status-panel {
@@ -383,14 +365,14 @@
         }
 
         .panel-label {
-            color: #198754;
+            color: var(--portal-muted);
             font-size: 12px;
             font-weight: 700;
             text-transform: uppercase;
         }
 
         .panel-title {
-            color: #1f2937;
+            color: var(--portal-ink);
             font-weight: 700;
         }
 
@@ -401,8 +383,8 @@
             gap: 16px;
             padding: 18px;
             border-radius: 8px;
-            background: #f8fafc;
-            border: 1px solid #e8edf3;
+            background: var(--portal-canvas);
+            border: 1px solid var(--portal-border);
         }
 
         .access-switch .form-check-input {
@@ -415,18 +397,6 @@
             border-color: #d8dee8;
             border-radius: 8px;
             resize: vertical;
-        }
-
-        .form-panel .form-control,
-        .form-panel .form-select,
-        .form-panel .input-group-text {
-            border-color: #d8e1df;
-            border-radius: 6px;
-        }
-
-        .form-panel .input-group-text {
-            color: #526762;
-            background: #f3f7f6;
         }
 
         .form-panel textarea:focus,
@@ -443,8 +413,8 @@
 
         @media (max-width: 767.98px) {
             .settings-wizard-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .wizard-step:nth-child(3) { border-right:0; }
-            .wizard-step:nth-child(-n+2) { border-bottom:1px solid #e8eeec; }
+            .wizard-step:nth-child(2) { border-inline-end: 0; }
+            .wizard-step:nth-child(-n+2) { border-bottom: 1px solid var(--portal-border); }
             .wizard-actions { align-items:stretch; flex-direction:column-reverse; }
             .wizard-actions .btn, .wizard-actions > div { width:100%; }
             .settings-actions { justify-content:space-between; }
@@ -522,9 +492,24 @@
                 return true;
             }
 
-            tabs.forEach(function (tab) {
+            tabs.forEach(function (tab, index) {
                 tab.addEventListener('click', function () {
                     showStep(tab.dataset.stepTarget, true);
+                });
+
+                tab.addEventListener('keydown', function (event) {
+                    const offset = document.documentElement.dir === 'rtl' ? -1 : 1;
+                    const nextIndex = {
+                        ArrowRight: (index + offset + tabs.length) % tabs.length,
+                        ArrowLeft: (index - offset + tabs.length) % tabs.length,
+                        Home: 0,
+                        End: tabs.length - 1,
+                    }[event.key];
+                    if (nextIndex !== undefined) {
+                        event.preventDefault();
+                        showStep(tabs[nextIndex].dataset.stepTarget, false);
+                        tabs[nextIndex].focus();
+                    }
                 });
             });
 
@@ -553,7 +538,7 @@
                 }
             });
 
-            showStep(1, false);
+            showStep(settingsForm.dataset.initialStep, false);
         });
     </script>
 </x-app-layout>

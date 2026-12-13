@@ -69,7 +69,7 @@
         <div class="info">
             <p>Dear <strong>{{ $application->firstname }} {{ $application->middlename }} {{ $application->surname }}</strong>,</p>
             <p>Congratulations! You have been <strong>admitted</strong> to the following programme:</p>
-            <p><strong>Programme:</strong> {{ $application->application_type }}</p>
+            <p><strong>Programme:</strong> {{ $application->programme_name }}</p>
             <p><strong>Application ID:</strong> {{ $application->application_id }}</p>
             <p><strong>Email:</strong> {{ $application->email }}</p>
             <p><strong>Phone:</strong> {{ $application->phone }}</p>

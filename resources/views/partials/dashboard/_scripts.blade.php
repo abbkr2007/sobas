@@ -22,7 +22,7 @@
 <script src="{{asset('js/plugins/form-wizard.js')}}"></script>
 
 <!-- settings JavaScript -->
-<script src="{{asset('js/plugins/setting.js')}}"></script>
+<script src="{{asset('js/plugins/setting.js?v=2')}}"></script>
 
 <script src="{{asset('js/plugins/circle-progress.js') }}"></script>
 @if(in_array('animation',$assets ?? []))

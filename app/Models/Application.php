@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class Application extends Model
 {
@@ -26,5 +27,23 @@ class Application extends Model
     public function academicSession()
     {
         return $this->belongsTo(AcademicSession::class);
+    }
+
+    public function getProgrammeNameAttribute(): ?string
+    {
+        return self::programmeLabel($this->application_type);
+    }
+
+    public static function programmeLabel(?string $value): ?string
+    {
+        $name = trim(preg_replace('/[\s_]+/', ' ', (string) $value));
+
+        foreach (config('programmes') as $programme) {
+            if (strcasecmp($programme, $name) === 0) {
+                return $programme;
+            }
+        }
+
+        return $name === '' ? null : Str::title($name);
     }
 }

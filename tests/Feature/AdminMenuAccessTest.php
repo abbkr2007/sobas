@@ -34,10 +34,11 @@ class AdminMenuAccessTest extends TestCase
 
     public function test_full_admin_can_create_staff_with_access_to_only_the_selected_menu(): void
     {
-        $this->actingAs($this->fullAdmin)->get('/admin-users')->assertOk()->assertSee('Add Admin')->assertSee('Full access')
-            ->assertSee('data-bs-target="#user-menu-desktop"', false)
-            ->assertSee('data-bs-target="#user-menu-mobile"', false)
-            ->assertSeeInOrder(['id="user-menu-desktop"', 'href="' . route('admin-users.index') . '"', 'href="' . route('users.index') . '"'], false);
+        $response = $this->actingAs($this->fullAdmin)->get('/admin-users')->assertOk()->assertSee('Add Admin')->assertSee('Full access')
+            ->assertSee('data-bs-target="#portalSidebar"', false)
+            ->assertSee('aria-controls="enrollment-menu-portal"', false)
+            ->assertSeeInOrder(['id="user-menu-portal"', 'href="' . route('admin-users.index') . '"', 'href="' . route('users.index') . '"'], false);
+        $this->assertSame(1, substr_count($response->getContent(), 'aria-label="Main navigation"'));
         $this->get('/admin-users/create')->assertOk()->assertSee('Menu access');
         $staff = $this->createStaff(['admin.admissions']);
         $this->assertTrue(Hash::check('staff-password', $staff->password));
@@ -98,7 +99,7 @@ class AdminMenuAccessTest extends TestCase
         $this->actingAs($staff)->getJson('/users', ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->assertJsonPath('recordsTotal', 1)->assertJsonPath('data.0.id', $applicant->id);
         $this->get('/users')->assertOk()
-            ->assertSee('id="user-menu-desktop"', false)
+            ->assertSee('id="user-menu-portal"', false)
             ->assertDontSee('href="' . route('admin-users.index') . '"', false);
         $this->postJson('/users/inline-update', ['id' => $applicant->id, 'column' => 'first_name', 'value' => 'Updated'])->assertOk();
         $this->assertSame('Updated', $applicant->fresh()->first_name);

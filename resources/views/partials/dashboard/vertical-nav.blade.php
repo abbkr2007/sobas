@@ -1,6 +1,7 @@
 @php
     $navUser = auth()->user();
     $sidebarMenus = optional($navUser)->adminMenus() ?? [];
+    $portalNavigation = $navigationContext === 'portal';
     $entries = [
         [
             'label' => 'Dashboard', 'route' => 'dashboard', 'icon' => 'Category',
@@ -50,18 +51,19 @@
                 $menuActive = collect($children)->contains(function ($child) {
                     return request()->routeIs(...$child['match']);
                 });
+                $expanded = $portalNavigation || $menuActive;
             @endphp
             @continue(!$children)
 
             <li class="nav-item">
-                <button class="nav-link portal-nav__group {{ $menuActive ? 'active' : 'collapsed' }}"
+                <button @class(['nav-link portal-nav__group', 'active' => $menuActive, 'collapsed' => !$expanded])
                         type="button" data-bs-toggle="collapse" data-bs-target="#{{ $menuId }}"
-                        aria-expanded="{{ $menuActive ? 'true' : 'false' }}" aria-controls="{{ $menuId }}">
+                        aria-expanded="{{ $expanded ? 'true' : 'false' }}" aria-controls="{{ $menuId }}">
                     <x-portal-icon :name="$entry['icon']" size="19" />
                     <span class="item-name">{{ $entry['label'] }}</span>
                     <x-portal-icon name="Arrow - Down 2" size="14" class="portal-nav__chevron" />
                 </button>
-                <ul class="collapse list-unstyled portal-nav__nested {{ $menuActive ? 'show' : '' }}" id="{{ $menuId }}">
+                <ul @class(['collapse list-unstyled portal-nav__nested', 'show' => $expanded]) id="{{ $menuId }}">
                     @foreach ($children as $child)
                         <li class="nav-item">
                             @include('partials.dashboard.portal-nav-link', ['entry' => $child])
@@ -76,7 +78,7 @@
         @endif
     @endforeach
 
-    @auth
+    @if (!$portalNavigation && $navUser)
         <li class="nav-item portal-nav__logout">
             <form action="{{ route('logout') }}" method="POST">
                 @csrf
@@ -86,5 +88,5 @@
                 </button>
             </form>
         </li>
-    @endauth
+    @endif
 </ul>

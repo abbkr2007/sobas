@@ -16,8 +16,9 @@ use Barryvdh\DomPDF\PDF as DomPDFPDF;
 
 use App\Models\Application;
 use App\Models\ConfirmationFeePayment;
-use App\Models\Setting;
+use App\Models\ProgrammeTuitionFee;
 use App\Services\AcademicSessionService;
+use App\Services\ApplicantFees;
 
 class HomeController extends Controller
 {
@@ -29,12 +30,11 @@ class HomeController extends Controller
     $isAdmin = $user->isAdmin();
     $application = $isAdmin ? null : Application::where('application_id', $user->mat_id)->first();
     $hasSubmitted = $application !== null;
-    $confirmationFee = (int) Setting::getSetting('confirmation_fee', 1000000);
-    $administrationFee = (int) Setting::getSetting('administration_fee', config('paystack.administration_fee'));
-    $applicationFee = (int) Setting::getSetting('application_fee', config('paystack.application_fee'));
-    $confirmationFeePaid = $application
-        ? ConfirmationFeePayment::where('application_id', $application->id)->where('status', 'success')->exists()
-        : false;
+    $fees = $isAdmin ? [] : ApplicantFees::checkoutAmounts();
+    $tuitionFees = $isAdmin ? collect() : ProgrammeTuitionFee::schedule();
+    $confirmationFeePaidAmount = $application && in_array($application->status, ['Admitted', 'Confirmed'], true)
+        ? ConfirmationFeePayment::where('application_id', $application->id)->where('status', 'success')->latest('id')->value('amount')
+        : null;
 
     $currentSession = $isAdmin ? app(AcademicSessionService::class)->viewing() : null;
     $canViewApplicants = $user->canAccessAdminMenu('admin.applicants');
@@ -52,8 +52,8 @@ class HomeController extends Controller
 
     // Pass data to the view
     return view('dashboards.dashboard', compact(
-        'assets', 'hasSubmitted', 'application', 'applicationFee', 'confirmationFee', 'administrationFee',
-        'confirmationFeePaid', 'isAdmin', 'currentSession', 'canViewApplicants', 'canViewUsers',
+        'assets', 'hasSubmitted', 'application', 'fees', 'tuitionFees', 'confirmationFeePaidAmount',
+        'isAdmin', 'currentSession', 'canViewApplicants', 'canViewUsers',
         'currentSessionApplicationCount', 'sessionTodayCount', 'sessionUserCount'
     ));
 }

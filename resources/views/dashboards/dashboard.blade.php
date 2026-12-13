@@ -1,4 +1,4 @@
-<x-app-layout layout="portal" :assets="$assets ?? []">
+<x-app-layout title="Dashboard" :assets="$assets ?? []">
     @php
         $dashboardSession = $isAdmin ? $currentSession : auth()->user()->academicSession;
     @endphp
@@ -24,7 +24,7 @@
                     <span>Academic session</span>
                     <strong>{{ $dashboardSession ? $dashboardSession->label : 'No session selected' }}</strong>
                     @if ($isAdmin && auth()->user()->canAccessAdminMenu('admin.settings'))
-                        <a href="{{ route('admin.registration.index') }}">Change in Settings</a>
+                        <a class="dashboard-session__link" href="{{ route('admin.registration.index') }}">Change in Settings</a>
                     @endif
                 </div>
             </div>
@@ -376,32 +376,18 @@
                                             <div class="row g-2">
                                                 <div class="col-12">
                                                     <div class="form-group">
-                                                        <label class="form-label">Application Type <span class="required">*</span></label>
+                                                        <label class="form-label" for="applicationProgramme">Programme <span class="required">*</span></label>
                                                         <div class="input-wrapper">
                                                             <i class="fas fa-scroll input-icon"></i>
-                                                            <select name="application_type" class="form-control" required>
-                                                                <option value="">-- Select Application Type --</option>
-                                                                <option value="Matric Arts">Matric Arts</option>
-                                                                <option value="Matric Arabic & Islamic Studies">Matric Arabic & Islamic Studies</option>
-                                                                <option value="Matric Management Sciences">Matric Management Sciences</option>
-                                                                <option value="Matric Science">Matric Science</option>
-                                                                <option value="Matric Social Sciences">Matric Social Sciences</option>
-                                                                <option value="Matric Law">Matric Law</option>
-                                                                <option value="Remedial Arts">Remedial Arts</option>
-                                                                <option value="Remedial Arabic & Islamic Studies">Remedial Arabic & Islamic Studies</option>
-                                                                <option value="Remedial Management Sciences">Remedial Management Sciences</option>
-                                                                <option value="Remedial Science">Remedial Science</option>
-                                                                <option value="Remedial Social Sciences">Remedial Social Sciences</option>
-                                                                <option value="Remedial Law">Remedial Law</option>
-                                                                <option value="JAMB Training Science">JAMB Training Science</option>
-                                                                <option value="JAMB Training Accounting">JAMB Training Accounting</option>
-                                                                <option value="JAMB Training Economics">JAMB Training Economics</option>
-                                                                <option value="JAMB Training Political Science">JAMB Training Political Science</option>
-                                                                <option value="JAMB Training Sociology">JAMB Training Sociology</option>
-                                                                <option value="JAMB Training Business Admin">JAMB Training Business Admin</option>
-                                                                <option value="JAMB Training Public Admin">JAMB Training Public Admin</option>
+                                                            <select name="application_type" id="applicationProgramme" class="form-control" required aria-describedby="selectedTuitionFee">
+                                                                <option value="">Select a programme</option>
+                                                                @foreach ($tuitionFees as $programme => $amount)
+                                                                    <option value="{{ $programme }}" data-tuition="{{ $amount === null ? 'To be announced' : \App\Services\ApplicantFees::formatNaira($amount) }}"
+                                                                        {{ old('application_type') === $programme ? 'selected' : '' }}>{{ $programme }}</option>
+                                                                @endforeach
                                                             </select>
                                                         </div>
+                                                        <p class="form-text mb-0" aria-live="polite"><strong>Tuition fee</strong> <span id="selectedTuitionFee">Select a programme to see its tuition fee.</span></p>
                                                         @error('application_type')<div class="error-message">{{ $message }}</div>@enderror
                                                     </div>
                                                 </div>
@@ -873,8 +859,14 @@
                                                     </div>
                                                     <div class="col-12 col-md-6">
                                                         <div class="preview-item">
-                                                            <span class="preview-label">Application Type</span>
+                                                            <span class="preview-label">Programme</span>
                                                             <span class="preview-value" id="previewApplicationType">--</span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-12 col-md-6">
+                                                        <div class="preview-item">
+                                                            <span class="preview-label">Tuition fee</span>
+                                                            <span class="preview-value" id="previewTuitionFee">--</span>
                                                         </div>
                                                     </div>
                                                     <div class="col-12 col-md-6">
@@ -961,6 +953,18 @@
         <script>
          const stepStorageKey = 'applicationFormCurrentStep';
         const formDraftStorageKey = 'applicationFormDraftV1';
+        const programmeSelect = document.getElementById('applicationProgramme');
+        const tuitionFeeText = document.getElementById('selectedTuitionFee');
+
+        function selectedProgrammeTuition() {
+            return programmeSelect.selectedOptions[0]?.dataset.tuition;
+        }
+
+        function updateTuitionFee() {
+            tuitionFeeText.textContent = selectedProgrammeTuition() ?? 'Select a programme to see its tuition fee.';
+        }
+
+        programmeSelect.addEventListener('change', updateTuitionFee);
         let currentStep = 1;
         const totalSteps = 3;
 
@@ -1202,6 +1206,7 @@
             }
             if (previewApplicationType) {
                 previewApplicationType.textContent = getFieldValueByName('application_type');
+                document.getElementById('previewTuitionFee').textContent = selectedProgrammeTuition() ?? '--';
             }
             if (previewFullName) {
                 previewFullName.textContent = fullName || '--';
@@ -1332,7 +1337,7 @@
                 guardian: 'Guardian Name',
                 guardian_phone: 'Guardian Phone',
                 guardian_address: 'Guardian Address',
-                application_type: 'Application Type',
+                application_type: 'Programme',
                 school_name: 'School Name(s)',
                 school_from: 'School From Year(s)',
                 school_to: 'School To Year(s)',
@@ -1952,6 +1957,7 @@ const lgas = {
             }
 
             restoreFormDraft();
+            updateTuitionFee();
             showStep(currentStep);
             renderApplicationPreview();
         </script>

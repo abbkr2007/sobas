@@ -1,13 +1,9 @@
-<x-app-layout>
+<x-app-layout title="Admin accounts">
     <div class="container-fluid px-3 px-lg-4 py-4">
         <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-            <h1 class="h4 mb-0">Admin Users</h1>
+            <h1 class="portal-page-title mb-0">Admin accounts</h1>
             <a href="{{ route('admin-users.create') }}" class="btn btn-success">Add Admin</a>
         </header>
-
-        @if(session('success'))
-            <div class="alert alert-success" role="status">{{ session('success') }}</div>
-        @endif
 
         <div class="card shadow-sm">
             <div class="table-responsive">

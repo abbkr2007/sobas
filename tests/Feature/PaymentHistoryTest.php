@@ -144,6 +144,10 @@ class PaymentHistoryTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        \App\Models\Setting::setSetting('application_fee', 5000000, 'integer');
+        $this->withSession(['last_user_id' => $userId])->get(route('slip', [], false))
+            ->assertOk()->assertSee('Application payment slip')->assertSee('REG-REF-1')->assertSee('₦11,000.00');
+
         $this->actingAs($this->adminUser());
 
         $this->get(route('payment-history.index', [], false))

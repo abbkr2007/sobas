@@ -1,4 +1,4 @@
-<x-app-layout :assets="$assets ?? []">
+<x-app-layout title="Account profile" :assets="$assets ?? []">
    <div class="row">
       <div class="col-lg-12">
          <div class="card">

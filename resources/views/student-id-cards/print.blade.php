@@ -175,7 +175,7 @@
                         <dt>Student Number</dt>
                         <dd>{{ $studentNumber }}</dd>
                         <dt>Programme</dt>
-                        <dd>{{ ucwords(str_replace('_', ' ', $student->application_type ?? '')) }}</dd>
+                        <dd>{{ $student->programme_name }}</dd>
                         <dt>Session</dt>
                         <dd>{{ $viewingSession->label }}</dd>
                     </dl>

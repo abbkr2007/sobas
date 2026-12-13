@@ -9,10 +9,10 @@
     }
 
     $shortcuts = array_intersect_key([
-        'admin.applicants' => ['Applicant records', 'Review submitted applications', 'applicants.index', 'Document'],
+        'admin.applicants' => ['Applications', 'Review submitted applications', 'applicants.index', 'Document'],
         'admin.admissions' => ['Admission list', 'Manage admission offers', 'admissions.index', 'Paper'],
         'admin.confirmations' => ['Confirmation list', 'View confirmed admissions', 'confirmations.index', 'Tick Square'],
-        'admin.users' => ['Applicant accounts', 'View and update applicant profiles', 'users.index', '2 User'],
+        'admin.users' => ['Applicant accounts', 'View and update applicant profiles', 'users.index', 'Profile'],
         'admin.payments' => ['Payment history', 'Review transactions and receipts', 'payment-history.index', 'Wallet'],
         'admin.settings' => ['Application control', 'Manage registration and academic sessions', 'admin.registration.index', 'Setting'],
     ], auth()->user()->adminMenus());
@@ -41,7 +41,7 @@
         <ul class="dashboard-shortcuts">
             @foreach ($shortcuts as [$label, $description, $route, $icon])
                 <li>
-                    <a href="{{ route($route) }}">
+                    <a class="dashboard-shortcut" href="{{ route($route) }}">
                         <span class="portal-icon-tile"><x-portal-icon :name="$icon" /></span>
                         <span class="dashboard-shortcut__text"><strong>{{ $label }}</strong><small>{{ $description }}</small></span>
                         <x-portal-icon name="Arrow - Right" size="17" class="dashboard-shortcut__arrow" />

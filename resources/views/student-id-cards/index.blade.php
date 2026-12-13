@@ -1,7 +1,7 @@
-<x-app-layout>
+<x-app-layout title="Student ID cards">
     <div class="container-fluid px-3 px-lg-4 py-4">
         <header class="mb-3">
-            <h1 class="h4 text-success mb-1">Student ID Cards</h1>
+            <h1 class="portal-page-title mb-1">Student ID Cards</h1>
             <p class="text-muted small mb-0">
                 @if($viewingSession)
                     Academic session {{ $viewingSession->label }}
@@ -29,7 +29,7 @@
         <div class="card shadow-sm">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
-                    <thead class="table-success">
+                    <thead>
                         <tr>
                             <th scope="col">Student Name</th>
                             <th scope="col" class="text-nowrap">Application Number</th>
@@ -44,7 +44,7 @@
                                 <th scope="row">{{ implode(' ', array_filter([$student->firstname, $student->middlename, $student->surname])) }}</th>
                                 <td>{{ $student->application_id }}</td>
                                 <td>{{ $student->confirmation_number ?? '—' }}</td>
-                                <td>{{ ucwords(str_replace('_', ' ', $student->application_type ?? '')) }}</td>
+                                <td>{{ $student->programme_name }}</td>
                                 <td class="text-end text-nowrap">
                                     <a href="{{ route('student-id-cards.print', $student->id) }}"
                                        class="btn btn-sm btn-outline-success"

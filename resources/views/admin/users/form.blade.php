@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout :title="$admin ? 'Edit admin access' : 'Add admin'">
     @php
         $selectedMenus = (array) old('menus', $admin ? array_keys($admin->adminMenus()) : []);
     @endphp
@@ -13,16 +13,6 @@
                     @endif
 
                     <div class="card-body p-3 p-md-4">
-                        @if($errors->any())
-                            <div class="alert alert-danger" role="alert">
-                                <ul class="mb-0">
-                                    @foreach($errors->all() as $error)
-                                        <li>{{ $error }}</li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endif
-
                         @if($admin)
                             <p class="fw-semibold mb-1">{{ $admin->full_name }}</p>
                             <p class="text-muted mb-4">{{ $admin->email }}</p>

@@ -1,9 +1,8 @@
-<x-app-layout :assets="['data-table']">
+<x-app-layout title="Applicant accounts" :assets="['data-table']">
     <div class="container-fluid px-2 px-md-3">
         <header class="users-page-header">
             <div class="users-page-title">
-                <p class="users-eyebrow">Directory</p>
-                <h1>Users</h1>
+                <h1 class="portal-page-title mb-0">Applicant accounts</h1>
             </div>
             <input type="hidden" id="sessionFilter" value="{{ optional($activeSession)->id }}">
             <div class="users-session-tools">
@@ -60,31 +59,29 @@
             gap: 24px;
             margin: 18px 0 22px;
             padding: 18px 20px;
-            border: 1px solid #dce5e3;
-            border-radius: 8px;
-            background: #fff;
+            border: 1px solid var(--portal-border);
+            border-radius: var(--portal-radius);
+            background: var(--portal-surface);
         }
 
         .users-page-title { flex: 0 0 auto; }
-        .users-eyebrow { margin: 0 0 3px; color: #287668; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-        .users-page-title h1 { margin: 0; color: #173b35; font-size: 24px; font-weight: 700; }
         .users-session-tools { min-width: 0; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px; }
-        .users-session-context { display: flex; align-items: center; gap: 10px; min-width: 150px; padding: 8px 12px; border: 1px solid #e4ece8; border-radius: 6px; background: #f5f8f6; color: #176c59; }
+        .users-session-context { display: flex; align-items: center; gap: 10px; min-width: 150px; padding: 8px 12px; border: 1px solid var(--portal-border); border-radius: 6px; background: var(--portal-canvas); color: var(--portal-ink); }
         .users-session-context > div { display: grid; gap: 1px; }
-        .users-session-context span { color: #71817d; font-size: 10px; line-height: 1.2; }
-        .users-session-context strong { overflow-wrap: anywhere; color: #173b35; font-size: 13px; }
+        .users-session-context span { color: var(--portal-muted); font-size: 10px; line-height: 1.2; }
+        .users-session-context strong { overflow-wrap: anywhere; font-size: 13px; }
         .users-change-session { border: 1px solid #d8e1df; color: #38554d; white-space: nowrap; }
         .users-page-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
         .users-page-actions .btn { white-space: normal; }
 
         /* Compact directory table, scoped to the users list. */
         .list-table-scroll {
-            border: 1px solid #dce5e3;
-            border-radius: 8px;
+            border: 1px solid var(--portal-border);
+            border-radius: var(--portal-radius);
             overflow-x: auto;
             max-width: 100%;
-            background: #fff;
-            box-shadow: 0 2px 8px rgba(23, 59, 53, 0.04);
+            background: var(--portal-surface);
+            box-shadow: var(--portal-shadow);
         }
 
         .list-table-scroll .dataTables_wrapper { padding: 12px; }

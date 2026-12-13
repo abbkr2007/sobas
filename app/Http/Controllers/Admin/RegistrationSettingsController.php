@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Setting;
 use App\Models\AcademicSession;
+use App\Models\ProgrammeTuitionFee;
+use App\Models\Setting;
 use App\Services\AcademicSessionService;
+use App\Services\ApplicantFees;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RegistrationSettingsController extends Controller
 {
@@ -19,9 +22,7 @@ class RegistrationSettingsController extends Controller
         $closedMessage = Setting::getSetting('registration_closed_message', 'Application portal is currently closed. Please try again later.');
         $sessions = AcademicSession::orderByDesc('start_year')->get();
         $activeSession = app(AcademicSessionService::class)->current();
-        $applicationFee = Setting::getSetting('application_fee', config('paystack.application_fee'));
-        $administrationFee = Setting::getSetting('administration_fee', config('paystack.administration_fee'));
-        $confirmationFee = Setting::getSetting('confirmation_fee', 1000000);
+        $fees = ApplicantFees::checkoutAmounts();
 
         return view('admin.registration-settings', [
             'registrationOpen' => $registrationOpen,
@@ -29,9 +30,10 @@ class RegistrationSettingsController extends Controller
             'sessions' => $sessions,
             'activeSession' => $activeSession,
             'viewingSessionId' => Setting::getSetting('viewing_academic_session_id'),
-            'applicationFee' => $applicationFee,
-            'administrationFee' => $administrationFee,
-            'confirmationFee' => $confirmationFee,
+            'applicationFee' => $fees['application_fee'],
+            'administrationFee' => $fees['administration_fee'],
+            'confirmationFee' => $fees['confirmation_fee'],
+            'tuitionFees' => ProgrammeTuitionFee::schedule(),
         ]);
     }
 
@@ -55,23 +57,40 @@ class RegistrationSettingsController extends Controller
      */
     public function update(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'registration_open' => 'required|boolean',
             'registration_closed_message' => 'required|string|max:500',
             'application_fee_naira' => 'required|numeric|min:0.01|max:1000000',
             'administration_fee_naira' => 'required|numeric|min:0.01|max:1000000',
             'confirmation_fee_naira' => 'required|numeric|min:0.01|max:1000000',
+            'tuition_fees_naira' => 'sometimes|array:' . implode(',', config('programmes')),
+            'tuition_fees_naira.*' => ['nullable', 'numeric', 'min:0', 'max:' . ProgrammeTuitionFee::MAX_NAIRA, 'regex:/^\d+(?:\.\d{1,2})?$/D'],
             'academic_session_id' => 'nullable|exists:academic_sessions,id',
             'viewing_academic_session_id' => 'nullable|exists:academic_sessions,id',
             'new_session_start_year' => 'nullable|integer|min:2000|max:2100|unique:academic_sessions,start_year',
+        ], [
+            'tuition_fees_naira.*.regex' => 'Enter a tuition fee with up to two decimal places.',
+        ], [
+            'tuition_fees_naira.*' => 'tuition fee',
         ]);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($request) {
+        DB::transaction(function () use ($request, $data) {
             Setting::setSetting('registration_open', $request->registration_open ? '1' : '0', 'boolean');
             Setting::setSetting('registration_closed_message', $request->registration_closed_message, 'string');
             Setting::setSetting('application_fee', (int) round($request->application_fee_naira * 100), 'integer');
             Setting::setSetting('administration_fee', (int) round($request->administration_fee_naira * 100), 'integer');
             Setting::setSetting('confirmation_fee', (int) round($request->confirmation_fee_naira * 100), 'integer');
+
+            $tuitionFees = [];
+            foreach ($data['tuition_fees_naira'] ?? [] as $programme => $naira) {
+                $tuitionFees[] = [
+                    'programme' => $programme,
+                    'amount' => $naira === null ? null : (int) round($naira * 100),
+                ];
+            }
+            if ($tuitionFees) {
+                ProgrammeTuitionFee::upsert($tuitionFees, ['programme'], ['amount']);
+            }
 
             if ($request->filled('new_session_start_year')) {
                 app(AcademicSessionService::class)->create((int) $request->new_session_start_year, false);

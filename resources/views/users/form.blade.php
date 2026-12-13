@@ -1,22 +1,6 @@
-<x-app-layout :assets="$assets ?? []">
+<x-app-layout title="Applicant account" :assets="$assets ?? []">
     <div class="container py-6">
         <h2 class="text-xl font-semibold mb-4">Bulk Create Users</h2>
-
-        @if (session('success'))
-            <div class="alert alert-success mb-4">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if ($errors->any())
-            <div class="alert alert-danger mb-4">
-                <ul class="mb-0">
-                    @foreach ($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
 
         <form action="" method="POST" class="max-w-md">
             @csrf

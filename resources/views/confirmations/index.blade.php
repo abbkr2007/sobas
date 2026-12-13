@@ -1,14 +1,10 @@
-<x-app-layout :assets="['data-table']">
-    <!-- Ensure CSRF Token Meta Tag -->
-    @push('head')
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-    @endpush
+<x-app-layout title="Confirmation list" :assets="['data-table']">
     
     <div class="container-fluid px-2 px-md-3 py-3">
         <!-- Responsive Button Container -->
         <div class="d-flex flex-column flex-lg-row justify-content-between align-items-start align-items-lg-center gap-3 mb-4">
             <div>
-                <h4 class="text-info mb-1 fs-5 fs-md-4">Confirmation List</h4>
+                <h1 class="portal-page-title mb-1">Confirmation List</h1>
                 <p class="text-muted small mb-0">
                     Session: {{ $viewingSession ? $viewingSession->label : 'No session selected' }}.
                     @if(auth()->user()->canAccessAdminMenu('admin.settings'))
@@ -22,12 +18,12 @@
                         <option value="">All Programmes</option>
                         @foreach($availableProgrammes as $programme)
                             <option value="{{ $programme }}" {{ $selectedProgramme === $programme ? 'selected' : '' }}>
-                                {{ ucwords(str_replace('_', ' ', $programme)) }}
+                                {{ \App\Models\Application::programmeLabel($programme) }}
                             </option>
                         @endforeach
                     </select>
                 </form>
-                <a href="{{ route('confirmations.export', ['programme' => $selectedProgramme]) }}" id="exportCsv" class="btn btn-info btn-sm btn-md-normal">
+                <a href="{{ route('confirmations.export', ['programme' => $selectedProgramme]) }}" id="exportCsv" class="btn btn-success btn-sm text-nowrap">
                     <i class="fas fa-download me-1 me-md-2"></i>
                     <span class="d-none d-sm-inline">Export CSV</span>
                     <span class="d-sm-none">Export</span>
@@ -35,35 +31,15 @@
             </div>
         </div>
         
-        <!-- Debug CSRF Token -->
-        <script>
-            $(document).ready(function() {
-                // Ensure CSRF token is available
-                if (!$('meta[name="csrf-token"]').length) {
-                    $('head').append('<meta name="csrf-token" content="{{ csrf_token() }}">');
-                }
-                
-                // Set up AJAX defaults to include CSRF token
-                $.ajaxSetup({
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                    }
-                });
-                
-                let csrfToken = $('meta[name="csrf-token"]').attr('content');
-                console.log('CSRF Token:', csrfToken);
-            });
-        </script>
-        
         <!-- Responsive Table Container -->
         <div class="table-responsive list-table-scroll">
             <table id="confirmations-table" class="table table-bordered table-striped custom-table w-100">
-                <thead class="table-info">
+                <thead>
                     <tr>
                         <th class="text-nowrap">S/N</th>
                         <th class="text-nowrap">Matric Number</th>
                         <th class="text-nowrap">Full Name</th>
-                        <th class="text-nowrap">Application Type</th>
+                        <th class="text-nowrap">Programme</th>
                         <th class="text-nowrap">Gender</th>
                         <th class="text-nowrap">State / LGA</th>
                         <th class="text-nowrap">Actions</th>

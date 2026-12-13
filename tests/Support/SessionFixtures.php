@@ -16,6 +16,9 @@ trait SessionFixtures
         if (!Schema::hasTable('settings')) {
             (require database_path('migrations/2026_02_19_000001_create_settings_table.php'))->up();
         }
+        if (!Schema::hasTable('programme_tuition_fees')) {
+            (require database_path('migrations/2026_12_13_000001_create_programme_tuition_fees_table.php'))->up();
+        }
         $session = AcademicSession::firstOrCreate(['start_year' => $startYear], [
             'end_year' => $startYear + 1, 'is_active' => true,
         ]);

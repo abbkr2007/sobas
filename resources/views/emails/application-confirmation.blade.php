@@ -72,7 +72,7 @@
             <p><strong>Application ID:</strong> {{ $application->application_id }}</p>
             <p><strong>Email:</strong> {{ $application->email }}</p>
             <p><strong>Phone:</strong> {{ $application->phone }}</p>
-            <p><strong>Application Type:</strong> {{ $application->application_type }}</p>
+            <p><strong>Programme:</strong> {{ $application->programme_name }}</p>
             <p><strong>Date Submitted:</strong> {{ $application->created_at->format('F d, Y') }}</p>
         </div>
         <div class="footer">

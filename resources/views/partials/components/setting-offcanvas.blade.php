@@ -70,6 +70,7 @@
               <span class="mt-2 "> RTL  </span>
           </div>
         </div>
+        @unless ($portalLayout ?? false)
         <hr class="hr-horizontal">
         <h5 class="mt-4 mb-3">Sidebar Color</h5>
         <div class="d-grid gap-x-3 grid-cols-2 mb-4">
@@ -181,6 +182,7 @@
             <span class="ms-2 "> Default </span>
           </div>
         </div>
+        @endunless
       </div>
     </div>
   </div>

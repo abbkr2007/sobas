@@ -1,4 +1,4 @@
-<x-app-layout>
+<x-app-layout title="Applicant details">
     <div class="container-fluid px-2 py-3">
         <!-- Navigation -->
         <nav class="mb-2">
@@ -71,7 +71,7 @@
 
                     <div class="mb-2">
                         <p class="text-muted small" style="font-size: 11px; display: inline-block; margin-right: 10px; font-weight: 700;">PROGRAMME:</p>
-                        <p style="font-size: 12px; margin: 0; font-weight: 600; display: inline-block; text-transform: capitalize;">{{ strtolower(str_replace('_', ' ', $applicant->application_type ?? '—')) }}</p>
+                        <p style="font-size: 12px; margin: 0; font-weight: 600; display: inline-block;">{{ $applicant->programme_name ?? '—' }}</p>
                     </div>
 
                     <!-- Separator Line -->

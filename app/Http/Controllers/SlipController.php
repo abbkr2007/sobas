@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Payment;
 use App\Models\User;
 
@@ -17,7 +16,11 @@ class SlipController extends Controller
         }
 
         $user = User::find($userId);
-        $payment = Payment::where('user_id', $userId)->latest()->first();
+        $payment = Payment::where('user_id', $userId)->where('status', 'success')->latest('id')->first();
+
+        if (!$user || !$payment) {
+            return redirect()->route('register')->with('error', 'Payment slip could not be found.');
+        }
 
         return view('auth.slip', compact('user', 'payment'));
     }

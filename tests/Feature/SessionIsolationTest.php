@@ -11,7 +11,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\TestCase;
+use Yajra\DataTables\Utilities\Request as DataTablesRequest;
 
 class SessionIsolationTest extends TestCase
 {
@@ -23,6 +25,8 @@ class SessionIsolationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // These tests send multiple HTTP requests through the same application instance.
+        $this->app->bind('datatables.request', DataTablesRequest::class);
         config(['app.url' => 'http://localhost', 'database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         URL::forceRootUrl('http://localhost');
         DB::purge('sqlite');
@@ -73,9 +77,15 @@ class SessionIsolationTest extends TestCase
                 $params = ['year' => 1999, 'session_id' => 'all', 'fee_status' => 'unpaid'];
                 $this->getJson(route($page . '.index', $params, false), ['X-Requested-With' => 'XMLHttpRequest'])
                     ->assertOk()->assertJsonPath('recordsTotal', 1)->assertJsonPath('data.0.application_id', $expected->application_id);
-                $this->getJson(route($page . '.index', $params + ['search' => ['value' => $hidden->application_id]], false), ['X-Requested-With' => 'XMLHttpRequest'])
+                $search = [
+                    'search' => ['value' => $hidden->application_id],
+                    'columns' => [['data' => 'application_id', 'name' => 'application_id', 'searchable' => 'true']],
+                ];
+                $this->getJson(route($page . '.index', $params + $search, false), ['X-Requested-With' => 'XMLHttpRequest'])
                     ->assertOk()->assertJsonPath('recordsFiltered', 0);
-                $export = $this->get(route($page . '.export', $params, false))->assertOk()->streamedContent();
+                $response = $this->get(route($page . '.export', $params, false))->assertOk();
+                $this->assertStringStartsWith('text/csv', $response->headers->get('Content-Type'));
+                $export = $response->baseResponse instanceof StreamedResponse ? $response->streamedContent() : $response->getContent();
                 $this->assertStringContainsString($expected->application_id, $export);
                 $this->assertStringNotContainsString($hidden->application_id, $export);
                 $this->get(route($page . '.index', [], false))->assertOk()->assertDontSee('yearFilter')->assertSee($selected->label);

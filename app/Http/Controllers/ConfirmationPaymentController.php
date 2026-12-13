@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Application;
 use App\Models\ConfirmationFeePayment;
-use App\Models\Setting;
+use App\Services\ApplicantFees;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Unicodeveloper\Paystack\Facades\Paystack;
@@ -25,9 +25,8 @@ class ConfirmationPaymentController extends Controller
             return redirect()->route('dashboard')->with('success', 'Your confirmation fee is already paid.');
         }
 
-        $confirmationFee = (int) Setting::getSetting('confirmation_fee', 1000000);
-        $administrationFee = (int) Setting::getSetting('administration_fee', config('paystack.administration_fee'));
-        $amount = $confirmationFee + $administrationFee;
+        $fees = ApplicantFees::checkoutAmounts();
+        $amount = $fees['confirmation_fee'] + $fees['administration_fee'];
         $reference = 'CONF-' . Str::uuid()->toString();
         $payment = ConfirmationFeePayment::create([
             'application_id' => $application->id,

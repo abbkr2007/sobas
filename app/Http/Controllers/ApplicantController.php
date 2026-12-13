@@ -123,7 +123,7 @@ class ApplicantController extends Controller
                     return $actions;
                 })
                 ->editColumn('application_type', function ($row) {
-                    return $row->application_type ? ucwords(str_replace('_', ' ', strtolower($row->application_type))) : '';
+                    return $row->programme_name ?? '';
                 })
                 ->rawColumns(['status', 'actions'])
                 ->make(true);
@@ -180,7 +180,7 @@ class ApplicantController extends Controller
                     return $actions;
                 })
                 ->editColumn('application_type', function ($row) {
-                    return $row->application_type ? ucwords(str_replace('_', ' ', strtolower($row->application_type))) : '';
+                    return $row->programme_name ?? '';
                 })
                 ->rawColumns(['status', 'actions'])
                 ->make(true);
@@ -255,7 +255,7 @@ class ApplicantController extends Controller
                     return $actions;
                 })
                 ->editColumn('application_type', function ($row) {
-                    return $row->application_type ? ucwords(str_replace('_', ' ', strtolower($row->application_type))) : '';
+                    return $row->programme_name ?? '';
                 })
                 ->rawColumns(['status', 'actions'])
                 ->make(true);

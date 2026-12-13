@@ -1,4 +1,4 @@
-<x-app-layout :assets="$assets ?? []">
+<x-app-layout title="Roles and permissions" :assets="$assets ?? []">
 <div>
    <div class="row">
       <div class="col-sm-12">

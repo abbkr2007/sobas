@@ -5,11 +5,17 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 use App\Models\Application;
 use App\Models\User;
 
 class ApplicationController extends Controller
 {
+    public function create()
+    {
+        return redirect()->route('dashboard');
+    }
+
     public function store(Request $request)
     
     {
@@ -34,7 +40,7 @@ class ApplicationController extends Controller
             'guardian'                 => 'nullable',
             'guardian_address'         => 'nullable',
             'guardian_phone'           => 'nullable',
-            'application_type'         => 'required',
+            'application_type'         => ['required', 'string', Rule::in(config('programmes'))],
 
             'school_name.*'             => 'required',
             'school_from.*'              => 'required',
@@ -105,7 +111,7 @@ class ApplicationController extends Controller
 
         // flash the id to session so we can open it in JS
         return redirect()->back()->with([
-            'success' => 'application submited successfully',
+            'success' => 'Application submitted successfully.',
             'application_id' => $application->id
         ]);
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Mail\UserRegisteredMail;
+use App\Models\ProgrammeTuitionFee;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
@@ -13,6 +14,7 @@ use Illuminate\Support\Str;
 use App\Models\User;
 use App\Models\Payment;
 use App\Services\AcademicSessionService;
+use App\Services\ApplicantFees;
 use Unicodeveloper\Paystack\Facades\Paystack;
 
 class RegisteredUserController extends Controller
@@ -28,7 +30,10 @@ class RegisteredUserController extends Controller
             return view('auth.registration-closed', ['message' => $closedMessage]);
         }
 
-        return view('auth.register');
+        return view('auth.register', [
+            'fees' => ApplicantFees::checkoutAmounts(),
+            'tuitionFees' => ProgrammeTuitionFee::schedule(),
+        ]);
     }
 
     // Store user data temporarily before payment
@@ -48,9 +53,8 @@ class RegisteredUserController extends Controller
             'phone_number' => 'required|string|max:20',
         ]);
 
-        $applicationFee = (int) Setting::getSetting('application_fee', config('paystack.application_fee'));
-        $administrationFee = (int) Setting::getSetting('administration_fee', config('paystack.administration_fee'));
-        $amountInKobo = $applicationFee + $administrationFee;
+        $fees = ApplicantFees::checkoutAmounts();
+        $amountInKobo = $fees['application_fee'] + $fees['administration_fee'];
 
         $request->session()->put('user_data', [
             'first_name'   => $request->first_name,
@@ -78,9 +82,8 @@ class RegisteredUserController extends Controller
         }
 
         // Always calculate the price on the server, including for older sessions.
-        $applicationFee = (int) Setting::getSetting('application_fee', config('paystack.application_fee'));
-        $administrationFee = (int) Setting::getSetting('administration_fee', config('paystack.administration_fee'));
-        $userData['amount'] = $applicationFee + $administrationFee;
+        $fees = ApplicantFees::checkoutAmounts();
+        $userData['amount'] = $fees['application_fee'] + $fees['administration_fee'];
         $request->session()->put('user_data', $userData);
 
         return Paystack::getAuthorizationUrl([
@@ -89,7 +92,7 @@ class RegisteredUserController extends Controller
             'currency' => 'NGN',
             'callback_url' => route('payment.callback'),
             'subaccount' => $subaccount,
-            'transaction_charge' => $applicationFee,
+            'transaction_charge' => $fees['application_fee'],
             'bearer' => 'subaccount',
         ])->redirectNow();
     }

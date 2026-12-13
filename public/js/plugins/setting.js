@@ -125,7 +125,7 @@ Index Of Script
             document.body.classList.remove('dark')
             document.body.classList.add(colorMode)
             darkMode()
-            checkSettingMenu('color-mode', 'color', colorMode, 'addedClass')
+            checkSettingMenu('color-mode', 'color', colorMode, 'noClass')
         }
 
         // For RTL Mode
@@ -155,23 +155,25 @@ Index Of Script
         }
 
         // For Sidebar Active Style
+        const sidebar = document.querySelector('.sidebar')
         const allActiveType =  sessionStorage.getItem('sidebar-style')
-        if(allActiveType !== null && allActiveType !== undefined) {
-            document.querySelector('.sidebar').classList.remove('navs-rounded-all')
-            document.querySelector('.sidebar').classList.add(`${allActiveType}`)
+        if(sidebar && allActiveType) {
+            sidebar.classList.remove('navs-rounded-all')
+            sidebar.classList.add(`${allActiveType}`)
             checkSettingMenu('sidebar', 'sidebar-item', allActiveType, 'addedClass')
             changeMode('sidebar-style', allActiveType)
         }
 
         // For Navbar & Header Style
+        const navbar = document.querySelector('.iq-navbar')
         const allNavbarType = sessionStorage.getItem('navbarTypes')
-        if(allNavbarType !== null && allNavbarType !== undefined){
+        if(navbar && allNavbarType){
             if(allNavbarType == 'nav-glass' || allNavbarType == 'navs-sticky' || allNavbarType == 'navs-transparent'){
-                document.querySelector('.iq-navbar').classList.add(`${allNavbarType}`)
+                navbar.classList.add(`${allNavbarType}`)
             }
             if(allNavbarType == 'navs-bg-color'){
-                document.querySelector('.iq-navbar').classList.remove('nav-glass','navs-sticky','navs-transparent')
-                document.querySelector('.iq-navbar-header').classList.add(`${allNavbarType}`)
+                navbar.classList.remove('nav-glass','navs-sticky','navs-transparent')
+                document.querySelector('.iq-navbar-header')?.classList.add(`${allNavbarType}`)
             }
             checkSettingMenu('navbar', 'navbar-type', allNavbarType, 'noClass')
         }

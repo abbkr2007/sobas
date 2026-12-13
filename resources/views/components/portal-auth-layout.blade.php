@@ -1,4 +1,4 @@
-@props(['title', 'description', 'icon', 'alternate' => null])
+@props(['title', 'description' => null, 'icon', 'alternate' => null, 'showCampus' => true])
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -9,7 +9,7 @@
     <title>{{ $title }} | SOBAS Admissions</title>
     <link rel="icon" href="{{ asset('images/favicon.png') }}" type="image/png">
     <link rel="stylesheet" href="{{ asset('css/portal.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/portal-auth.css?v=2') }}">
+    <link rel="stylesheet" href="{{ asset('css/portal-auth.css?v=3') }}">
 </head>
 <body class="portal-auth">
     <header class="portal-auth-topbar">
@@ -24,7 +24,7 @@
         </div>
     </header>
 
-    <div class="portal-auth-width portal-auth-grid {{ isset($guide) ? 'portal-auth-grid--with-guide' : '' }}">
+    <div @class(['portal-auth-width portal-auth-grid', 'portal-auth-grid--with-guide' => isset($guide), 'portal-auth-grid--single' => !$showCampus])>
         <main class="portal-auth-card" aria-labelledby="auth-title">
             <div class="portal-auth-card__inner">
                 <header class="portal-auth-heading">
@@ -32,7 +32,9 @@
                         <x-portal-icon :name="$icon" size="24" />
                     </span>
                     <h1 id="auth-title">{{ $title }}</h1>
-                    <p>{{ $description }}</p>
+                    @if ($description)
+                        <p>{{ $description }}</p>
+                    @endif
                     @isset($guide)
                         <a class="portal-auth-link portal-auth-guide-link" href="#how-to-apply">
                             Read how to apply <x-portal-icon name="Arrow - Down 2" size="16" />
@@ -53,6 +55,7 @@
             </div>
         </main>
 
+        @if ($showCampus)
         <aside class="portal-campus" aria-label="School of Basic and Advanced Studies">
             <div class="portal-campus__photo">
                 <img src="{{ asset('images/dashboard/maxresdefault.jpg') }}" alt="Entrance to Usmanu Danfodiyo University, Sokoto" width="1067" height="720">
@@ -66,6 +69,7 @@
                 </section>
             @endisset
         </aside>
+        @endif
     </div>
 
     <footer class="portal-auth-width portal-auth-footer">

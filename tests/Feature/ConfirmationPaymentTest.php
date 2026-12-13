@@ -209,13 +209,10 @@ class ConfirmationPaymentTest extends TestCase
         $this->assertStringNotContainsString($paid->application_id, $unpaidCsv);
     }
 
-    public function test_submission_success_dashboard_shows_programme_payment_and_verification_notice(): void
+    public function test_submission_success_dashboard_shows_programme_and_verification_notice(): void
     {
         $application = $this->admittedApplication();
         $user = $this->applicantUser();
-        Setting::setSetting('application_fee', 1000000, 'integer');
-        Setting::setSetting('administration_fee', 100000, 'integer');
-
         $this->actingAs($user)
             ->withSession([
                 'success' => 'Application submitted successfully.',
@@ -223,9 +220,8 @@ class ConfirmationPaymentTest extends TestCase
             ])
             ->get(route('dashboard', [], false))
             ->assertOk()
-            ->assertSee('Your application for the Matric Science Programme has been submitted successfully.')
-            ->assertSee('Admission will be published soon.')
-            ->assertSee('11,000.00')
+            ->assertSee('Your application for Matric Science has been received.')
+            ->assertSee('Check this dashboard for your admission decision')
             ->assertSee('verification and confirmation.');
     }
 
