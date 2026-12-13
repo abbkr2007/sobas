@@ -19,7 +19,7 @@
 
         @if ($isAdmin || $dashboardSession)
             <div class="dashboard-session">
-                <span class="dashboard-session__icon"><x-portal-icon name="Calendar" size="22" /></span>
+                <span class="dashboard-session__icon portal-icon-tile"><x-portal-icon name="Calendar" size="22" /></span>
                 <div>
                     <span>Academic session</span>
                     <strong>{{ $dashboardSession ? $dashboardSession->label : 'No session selected' }}</strong>

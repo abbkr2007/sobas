@@ -330,75 +330,48 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    border: 1px solid var(--portal-border);
     border-radius: var(--portal-radius);
-    background: var(--portal-pine);
-    color: #fff;
+    background: var(--portal-surface);
+    color: var(--portal-ink);
+    box-shadow: var(--portal-shadow);
 }
 
 .portal-campus__photo {
     position: relative;
-    display: flex;
     flex: 1;
-    align-items: flex-end;
     min-height: 270px;
-    padding: clamp(24px, 3.3vw, 44px);
-    isolation: isolate;
+    border-bottom: 1px solid var(--portal-border);
 }
 
-.portal-campus__photo img,
-.portal-campus__photo::after {
+.portal-campus__photo img {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
-}
-
-.portal-campus__photo img {
-    z-index: -2;
     object-fit: cover;
     object-position: 50% 44%;
 }
 
-.portal-campus__photo::after {
-    z-index: -1;
-    content: "";
-    background: linear-gradient(180deg, rgba(18, 43, 34, .03) 22%, rgba(18, 53, 42, .45) 56%, #12382d 100%);
-}
-
-.portal-campus__photo p {
-    max-width: 16ch;
+.portal-campus__caption {
     margin: 0;
-    color: #fff;
-    font: 400 clamp(2rem, 3.4vw, 3.35rem)/1.06 Georgia, serif;
-    letter-spacing: -.035em;
-    text-wrap: balance;
-}
-
-.portal-campus__break {
-    display: none;
-}
-
-.portal-auth-grid--with-guide .portal-campus {
-    border: 1px solid var(--portal-border);
-    background: var(--portal-surface);
+    padding: clamp(18px, 2.8vw, 32px);
     color: var(--portal-ink);
-    box-shadow: var(--portal-shadow);
+    font-size: clamp(1.2rem, 2.1vw, 1.8rem);
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -.025em;
+    text-wrap: balance;
 }
 
 .portal-auth-grid--with-guide .portal-campus__photo {
     flex: none;
     aspect-ratio: 5 / 2;
     min-height: 0;
-    padding: 0;
-    border-bottom: 1px solid var(--portal-border);
 }
 
 .portal-auth-grid--with-guide .portal-campus__photo img {
     object-position: center 34%;
-}
-
-.portal-auth-grid--with-guide .portal-campus__photo::after {
-    content: none;
 }
 
 .portal-campus__guide {
@@ -483,16 +456,6 @@
 
     .portal-auth-grid--with-guide .portal-auth-card {
         padding-block: clamp(26px, 4.1vw, 54px);
-    }
-}
-
-@media (min-width: 72rem) {
-    .portal-campus__photo p {
-        max-width: 19ch;
-    }
-
-    .portal-campus__break {
-        display: initial;
     }
 }
 

@@ -1,18 +1,23 @@
-.portal-auth,
-.portal-workspace {
-    --portal-canvas: #f3f6f3;
+:root,
+.portal-sidebar {
+    --portal-canvas: #f5f8f5;
     --portal-surface: #ffffff;
-    --portal-ink: #142d26;
-    --portal-muted: #52655e;
-    --portal-border: #dce6df;
-    --portal-accent: #15644e;
-    --portal-accent-hover: #104d3c;
-    --portal-soft: #e8f2ec;
-    --portal-pine: #123e32;
-    --portal-focus: #29846b;
+    --portal-ink: #182b1e;
+    --portal-muted: #4f6455;
+    --portal-border: #dce8de;
+    --portal-green: #28a745;
+    --portal-accent: #1e7e34;
+    --portal-accent-hover: #176c2c;
+    --portal-link: var(--portal-accent);
+    --portal-soft: #e9f6ec;
+    --portal-focus: var(--portal-accent);
     --portal-radius: 16px;
     --portal-shadow: 0 3px 12px rgba(21, 49, 39, .04);
     --portal-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.portal-auth,
+.portal-workspace {
     color: var(--portal-ink);
     font-family: var(--portal-font);
     background: var(--portal-canvas);
@@ -77,8 +82,9 @@
     color: var(--portal-accent);
 }
 
-.portal-icon-tile .portal-icon {
-    filter: brightness(0) saturate(100%) invert(27%) sepia(41%) saturate(1200%) hue-rotate(119deg) brightness(94%) contrast(92%);
+.portal-icon-tile .portal-icon,
+.portal-nav .nav-link[aria-current="page"] .portal-icon {
+    filter: brightness(0) saturate(100%) invert(36%) sepia(83%) saturate(722%) hue-rotate(85deg) brightness(88%) contrast(94%);
 }
 
 .portal-button {
@@ -176,10 +182,6 @@
     margin: 4px 0 6px 10px;
     padding-inline-start: 8px;
     border-inline-start: 1px solid var(--portal-border, #dce6df);
-}
-
-.professional-sidebar .portal-nav .nav-link:is(.active, [aria-expanded="true"]) .portal-icon {
-    filter: brightness(0) invert(1);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -165,8 +165,8 @@ body {
 
 .sidebar-header {
     padding: 1.5rem 1rem;
-    border-bottom: 1px solid #e9ecef;
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+    border-bottom: 1px solid var(--portal-border);
+    background: var(--portal-surface);
 }
 
 .logo-container {
@@ -182,13 +182,13 @@ body {
 }
 
 .app-name {
-    color: white;
+    color: var(--portal-ink);
     font-weight: 700;
     font-size: 1.1rem;
 }
 
 .app-tagline {
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--portal-muted);
     font-size: 0.75rem;
 }
 

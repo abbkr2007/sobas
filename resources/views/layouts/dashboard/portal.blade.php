@@ -14,8 +14,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }} | SOBAS Admissions</title>
-    @include('partials.dashboard._head')
-    <link rel="stylesheet" href="{{ asset('css/dashboard-refresh.css?v=6') }}">
+    @include('partials.dashboard._head', ['themeColor' => '#ffffff'])
+    <link rel="stylesheet" href="{{ asset('css/dashboard-refresh.css?v=7') }}">
     @stack('head')
 </head>
 <body>

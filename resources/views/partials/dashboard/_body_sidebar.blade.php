@@ -56,20 +56,19 @@
      aria-labelledby="mobileSidebarLabel" 
      style="background-color: #ffffff; width: min(280px, 85vw);">
     
-    <div class="offcanvas-header border-bottom d-flex align-items-center justify-content-between p-3" 
-         style="border-color: #28a745 !important; background: linear-gradient(135deg, #28a745 0%, #20c997 100%);">
+    <div class="offcanvas-header border-bottom d-flex align-items-center justify-content-between p-3">
         <div class="d-flex align-items-center">
             <img src="{{ asset('images/logo.png') }}" 
                  alt="SOBAS Portal Logo" 
                  class="img-fluid me-3" 
                  style="max-width: 80px; height: auto; filter: brightness(1.1);">
-            <div class="text-white">
+            <div>
                 <h6 class="mb-0" style="font-size: 0.95rem; line-height: 1.1; font-weight: 700;">SOBAS Portal</h6>
                 <small style="font-size: 0.7rem; opacity: 0.85;">Application Management</small>
             </div>
         </div>
         <button type="button" 
-                class="btn btn-outline-light btn-sm" 
+                class="btn btn-outline-success btn-sm"
                 data-bs-dismiss="offcanvas" 
                 aria-label="Close navigation menu"
                 style="border-radius: 50%; width: 36px; height: 36px; padding: 0;">
@@ -202,10 +201,12 @@ document.addEventListener('DOMContentLoaded', function() {
     box-shadow: 4px 0 15px rgba(44, 90, 160, 0.08);
 }
 
-.sidebar-header {
+.sidebar-header,
+#mobileSidebar .offcanvas-header {
     padding: 2rem 1.5rem;
-    border-bottom: 1px solid #e9ecef;
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+    border-bottom: 1px solid var(--portal-border);
+    background: var(--portal-surface);
+    color: var(--portal-ink);
 }
 
 .navbar-brand {
@@ -236,7 +237,7 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 .app-name {
-    color: white;
+    color: var(--portal-ink);
     font-weight: 700;
     font-size: 1.15rem;
     letter-spacing: 0;
@@ -244,7 +245,7 @@ document.addEventListener('DOMContentLoaded', function() {
 }
 
 .app-tagline {
-    color: rgba(255, 255, 255, 0.82);
+    color: var(--portal-muted);
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -301,13 +302,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
 .professional-sidebar .navbar-nav .nav-item .nav-link.active,
 .professional-sidebar .navbar-nav .nav-item .nav-link[aria-expanded="true"] {
-    background: linear-gradient(135deg, #28a745 0%, #20c997 100%) !important;
-    color: #ffffff !important;
+    background: var(--portal-soft) !important;
+    color: var(--portal-link) !important;
 }
 
 .professional-sidebar .navbar-nav .nav-item .nav-link:hover:not(.active) {
-    background: rgba(40, 167, 69, 0.08) !important;
-    color: #28a745 !important;
+    background: var(--portal-canvas) !important;
+    color: var(--portal-link) !important;
 }
 
 .sidebar-navigation::-webkit-scrollbar {
@@ -330,7 +331,7 @@ document.addEventListener('DOMContentLoaded', function() {
 .sidebar-footer {
     padding: 1rem 1.5rem;
     border-top: 1px solid #e9ecef;
-    background: #f8f9fa;
+    background: var(--portal-surface);
 }
 
 .user-info-card {

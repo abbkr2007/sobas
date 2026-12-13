@@ -236,16 +236,6 @@
             box-shadow: 0 2px 6px rgba(0,0,0,0.15);
         }
         
-        .btn-outline-primary:hover {
-            background-color: #007bff !important;
-            border-color: #007bff !important;
-        }
-        
-        .btn-outline-success:hover {
-            background-color: #28a745 !important;
-            border-color: #28a745 !important;
-        }
-        
         /* Mobile Optimizations */
         @media (max-width: 767.98px) {
             .custom-table {

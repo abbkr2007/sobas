@@ -5,11 +5,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#123e32">
+    <meta name="theme-color" content="#ffffff">
     <title>{{ $title }} | SOBAS Admissions</title>
     <link rel="icon" href="{{ asset('images/favicon.png') }}" type="image/png">
-    <link rel="stylesheet" href="{{ asset('css/portal.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/portal-auth.css?v=3') }}">
+    <link rel="stylesheet" href="{{ asset('css/portal.css?v=2') }}">
+    <link rel="stylesheet" href="{{ asset('css/portal-auth.css?v=4') }}">
 </head>
 <body class="portal-auth">
     <header class="portal-auth-topbar">
@@ -56,19 +56,18 @@
         </main>
 
         @if ($showCampus)
-        <aside class="portal-campus" aria-label="School of Basic and Advanced Studies">
-            <div class="portal-campus__photo">
-                <img src="{{ asset('images/dashboard/maxresdefault.jpg') }}" alt="Entrance to Usmanu Danfodiyo University, Sokoto" width="1067" height="720">
-                @unless(isset($guide))
-                    <p>School of Basic and<br class="portal-campus__break"> Advanced Studies</p>
-                @endunless
-            </div>
-            @isset($guide)
-                <section id="how-to-apply" class="portal-campus__guide" aria-labelledby="application-guide-title" tabindex="-1">
-                    {{ $guide }}
-                </section>
-            @endisset
-        </aside>
+            <aside class="portal-campus" aria-label="School of Basic and Advanced Studies">
+                <div class="portal-campus__photo">
+                    <img src="{{ asset('images/dashboard/maxresdefault.jpg') }}" alt="Entrance to Usmanu Danfodiyo University, Sokoto" width="1067" height="720">
+                </div>
+                @isset($guide)
+                    <section id="how-to-apply" class="portal-campus__guide" aria-labelledby="application-guide-title" tabindex="-1">
+                        {{ $guide }}
+                    </section>
+                @else
+                    <p class="portal-campus__caption">School of Basic and Advanced Studies</p>
+                @endisset
+            </aside>
         @endif
     </div>
 

@@ -1,4 +1,4 @@
-<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasExample" data-bs-scroll="{{ ($allowPageScroll ?? true) ? 'true' : 'false' }}"
+<div @class(['offcanvas offcanvas-end', 'portal-appearance' => $portalLayout ?? false]) tabindex="-1" id="offcanvasExample" data-bs-scroll="{{ ($allowPageScroll ?? true) ? 'true' : 'false' }}"
      data-bs-backdrop="true" aria-labelledby="offcanvasExampleLabel">
   <div class="offcanvas-header">
     <h3 class="offcanvas-title" id="offcanvasExampleLabel">Settings</h3>
