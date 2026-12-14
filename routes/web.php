@@ -85,7 +85,7 @@ Route::get('/clear', function () {
     Route::group(['middleware' => 'auth'], function () {
 
     Route::middleware('admin.access:admin.applicants')->group(function () {
-        Route::get('/applications-data', [ApplicationController::class, 'allApplicationsData'])->name('applications.data');
+        Route::get('/applications-data', [ApplicantController::class, 'index'])->name('applications.data');
         Route::get('/applicants', [ApplicantController::class, 'index'])->name('applicants.index');
         Route::get('/applicant/{id}', [ApplicantController::class, 'show'])->name('applicants.show');
         Route::get('/applicant/{id}/details', [ApplicantController::class, 'details'])->name('applicants.details');
@@ -116,7 +116,7 @@ Route::get('/clear', function () {
 
     Route::post('/confirmation-payment/checkout', [ConfirmationPaymentController::class, 'checkout'])->name('confirmation-payment.checkout');
     Route::post('/tuition-payment/{instalment}/checkout', [TuitionPaymentController::class, 'checkout'])
-        ->where('instalment', '[12]')->name('tuition-payment.checkout');
+        ->where('instalment', '[012]')->name('tuition-payment.checkout');
     Route::get('/tuition-payment/callback', [TuitionPaymentController::class, 'callback'])->name('tuition-payment.callback');
     Route::get('/my-payment-history', [PaymentHistoryController::class, 'applicantIndex'])->name('my-payment-history.index');
     Route::get('/my-payment-history/{source}/{id}/receipt', [PaymentHistoryController::class, 'applicantReceipt'])->name('my-payment-history.receipt');
@@ -124,7 +124,7 @@ Route::get('/clear', function () {
     // Application Form
     Route::get('/application', [ApplicationController::class, 'create'])->name('application.form');
     Route::post('/application-submit', [ApplicationController::class, 'store'])->name('application.submit');
-    Route::get('/application-preview/{id}', [ApplicationController::class, 'preview'])->name('application.preview');
+    Route::get('/application-preview/{id}', [ApplicationController::class, 'show'])->name('application.preview');
     Route::get('/application/slip', [ApplicationController::class, 'slip'])->name('application.slip');
     Route::get('/applications/{id}/acknowledgment', [ApplicationController::class, 'show'])->name('applications.show');
     Route::middleware('admin.access:admin.users')->group(function () {
@@ -132,7 +132,8 @@ Route::get('/clear', function () {
         Route::post('/bulk-users/create', [BulkUserController::class, 'create'])->name('bulk-users.create');
         Route::delete('/users/by-session', [UserController::class, 'destroyBySession'])->name('users.destroy-by-session');
         Route::get('/users/export', [UserController::class, 'export'])->name('users.export');
-        Route::resource('users', UserController::class);
+        Route::get('/users/create', [BulkUserController::class, 'showBulkForm'])->name('users.create');
+        Route::resource('users', UserController::class)->only(['index', 'destroy']);
         Route::post('/users/inline-update', [UserController::class, 'inlineUpdate'])->name('users.inline-update');
     });
 
@@ -149,7 +150,7 @@ Route::get('/clear', function () {
 
     // Dashboard Routes
     Route::get('/dashboard', [HomeController::class, 'index'])->name('dashboard');
-    Route::get('/submit-paper', [HomeController::class, 'submit_paper'])->name('submit-paper');
+    Route::redirect('/submit-paper', '/application')->name('submit-paper');
     Route::get('/document/history', [DocumentController::class, 'history'])->name('document.history');
     Route::get('/documents/{id}', [DocumentController::class, 'download'])->name('documents.download');
     Route::delete('/documents/{id}', [DocumentController::class, 'destroy'])->name('documents.destroy');

@@ -369,18 +369,25 @@
                 });
             });
 
+            $(document).on('focus', '.editable', function () {
+                $(this).data('previous-value', $(this).text());
+            });
+
             $(document).on('blur', '.editable', function () {
-                let id = $(this).data('id');
-                let column = $(this).data('column');
-                let value = $(this).text().trim();
+                const cell = $(this);
+                const value = cell.text().trim();
+                const previousValue = cell.data('previous-value');
+                if (value === previousValue) {
+                    return;
+                }
 
                 $.ajax({
                     url: '{{ route("users.inline-update") }}',
                     method: 'POST',
                     data: {
                         _token: '{{ csrf_token() }}',
-                        id: id,
-                        column: column,
+                        id: cell.data('id'),
+                        column: cell.data('column'),
                         value: value
                     },
                     success: function (response) {
@@ -391,8 +398,8 @@
                         }
                     },
                     error: function (xhr) {
-                        console.error(xhr.responseText);
-                        alert('Error updating! Status: ' + xhr.status);
+                        cell.text(previousValue ?? '');
+                        alert(xhr.responseJSON?.errors?.value?.[0] ?? xhr.responseJSON?.message ?? 'Unable to save this change.');
                     }
                 });
             });

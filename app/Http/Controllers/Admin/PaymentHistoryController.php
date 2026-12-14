@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
+use App\Models\TuitionPayment;
 use App\Services\AcademicSessionService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
@@ -56,9 +57,11 @@ class PaymentHistoryController extends Controller
             $tuitionPayments = $this->selectHistoryColumns(
                 $this->applicantPaymentQuery('tuition_payments', $userId, $sessionId),
                 'tuition_payments',
-                'tuition_payments.email'
+                'tuition_payments.email',
+                Schema::hasColumn('tuition_payments', 'paystack_surcharge')
             )->selectRaw("'tuition' as source,
-                CASE tuition_payments.instalment WHEN 1 THEN 'Tuition instalment 1' ELSE 'Tuition instalment 2' END as payment_type");
+                CASE tuition_payments.instalment WHEN 0 THEN ? WHEN 1 THEN ? ELSE ? END as payment_type",
+                array_values(TuitionPayment::PAYMENT_LABELS));
             $applicationPayments->unionAll($tuitionPayments);
         }
 
@@ -138,7 +141,9 @@ class PaymentHistoryController extends Controller
                 ->where($table . '.status', 'success')
                 ->selectRaw("$table.*, users.first_name, users.last_name, users.mat_id as matric_number, $email")
                 ->first();
-            $paymentType = $source === 'tuition' ? 'Tuition instalment ' . ($payment->instalment ?? '') : 'Confirmation fee';
+            $paymentType = $source === 'tuition'
+                ? (TuitionPayment::PAYMENT_LABELS[$payment->instalment ?? null] ?? 'School fees')
+                : 'Confirmation fee';
         } else {
             abort(404);
         }
@@ -160,15 +165,15 @@ class PaymentHistoryController extends Controller
         abort_unless(auth()->check() && auth()->user()->user_type === 'user', 403);
     }
 
-    private function selectHistoryColumns(Builder $query, string $table, string $email): Builder
+    private function selectHistoryColumns(Builder $query, string $table, string $email, bool $includeSurcharge = false): Builder
     {
         $query->select([
             "$table.id as payment_id",
             'users.first_name',
             'users.last_name',
             'users.mat_id as matric_number',
-            "$table.amount",
             "$table.created_at",
+            $includeSurcharge ? DB::raw("$table.amount + $table.paystack_surcharge as amount") : "$table.amount",
         ]);
 
         // Legacy tables may have different collations for text columns combined by the UNION.

@@ -44,7 +44,7 @@
                             <tr>
                                 <th></th>
                                 @foreach ($roles as $role)
-                                    <th class="text-center">{{ $role->title }}
+                                    <th class="text-center">{{ $role->title ?? $role->name }}
                                     <div style="float:right;">
                                         <!-- Edit Role Button -->
                                         <a class="btn btn-sm btn-icon text-primary" href="{{ route('role.edit', $role->id) }}" data-bs-toggle="tooltip" title="Edit Role">
@@ -76,7 +76,7 @@
                         <tbody>
                             @foreach ($permissions as $permission)
                             <tr class="{{ !isset($permission->parent_id) ? 'bg-body' : '' }}">
-                                <td>{{ $permission->title }}
+                                <td>{{ $permission->title ?? $permission->name }}
                                 <div style="float:right;">
                                     <!-- Edit Permission Button -->
                                     <a class="btn btn-sm btn-icon text-primary" href="{{ route('permission.edit', $permission->id) }}" data-bs-toggle="tooltip" title="Edit Permission">

@@ -10,6 +10,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\URL;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class AdminMenuAccessTest extends TestCase
@@ -89,6 +91,79 @@ class AdminMenuAccessTest extends TestCase
         $this->actingAs($this->fullAdmin)->patch('/admin-users/' . $staff->id, [])->assertRedirect('/admin-users');
         $this->actingAs($staff->fresh())->get('/applicants')->assertForbidden();
         $this->get('/dashboard')->assertOk()->assertSee('Dashboard access.');
+    }
+
+    public function test_new_staff_can_have_dashboard_access_only(): void
+    {
+        $this->actingAs($this->fullAdmin)->get('/admin-users/create')->assertOk()->assertSee('Menu access (optional)');
+
+        foreach (['omitted' => [], 'empty' => ['menus' => []], 'null' => ['menus' => null]] as $option => $menus) {
+            $email = $option . '@example.test';
+            $this->post('/admin-users', $menus + [
+                'first_name' => 'Dashboard', 'last_name' => 'Admin', 'email' => $email,
+                'password' => 'staff-password', 'password_confirmation' => 'staff-password',
+            ])->assertRedirect('/admin-users')->assertSessionHasNoErrors();
+
+            $staff = User::where('email', $email)->firstOrFail();
+            $this->assertSame(User::STAFF_ADMIN_TYPE, $staff->user_type);
+            $this->assertSame([], $staff->adminMenus());
+        }
+
+        $this->actingAs($staff)->get('/dashboard')->assertOk()->assertSee('Dashboard access.');
+        $this->get('/admin/registration-settings')->assertForbidden();
+    }
+
+    public function test_failed_menu_save_returns_to_the_form_and_rolls_back_the_account(): void
+    {
+        DB::unprepared("CREATE TRIGGER reject_staff_permission BEFORE INSERT ON model_has_permissions
+            BEGIN SELECT RAISE(ABORT, 'Test permission save failure'); END");
+
+        $this->actingAs($this->fullAdmin)->from('/admin-users/create')->post('/admin-users', [
+            'first_name' => 'Failed', 'last_name' => 'Admin', 'email' => 'failed-admin@example.test',
+            'password' => 'staff-password', 'password_confirmation' => 'staff-password',
+            'menus' => ['admin.settings'],
+        ])->assertRedirect('/admin-users/create')->assertSessionHas('error')->assertSessionMissing('_old_input.password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'failed-admin@example.test']);
+        $this->assertDatabaseMissing('permissions', ['name' => 'admin.settings']);
+    }
+
+    public function test_permission_management_rejects_unknown_permissions_without_changing_assignments(): void
+    {
+        $role = Role::findOrCreate('test-role', 'web');
+        $this->actingAs($this->fullAdmin)->post('/permission', ['title' => 'test-permission'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $permission = Permission::findByName('test-permission', 'web');
+
+        $this->put('/role-permission-update', ['permission' => [$role->name => [$permission->id]]])
+            ->assertRedirect('/role-permission')->assertSessionHasNoErrors();
+        $this->putJson('/role-permission-update', ['permission' => [$role->name => [$permission->id + 1]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('permission');
+
+        $this->assertSame([$permission->id], $role->fresh()->permissions->modelKeys());
+    }
+
+    public function test_invalid_applicant_edits_return_validation_errors(): void
+    {
+        $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
+        $this->createApplicantRecord($applicant);
+
+        $this->actingAs($this->fullAdmin);
+        foreach (['first_name' => '', 'email' => $this->fullAdmin->email, 'mat_id' => 'MAT-EDITED'] as $column => $value) {
+            $this->postJson('/users/inline-update', ['id' => $applicant->id, 'column' => $column, 'value' => $value])
+                ->assertUnprocessable()->assertJsonValidationErrors('value');
+            $this->assertSame($applicant->{$column}, $applicant->fresh()->{$column});
+        }
+    }
+
+    public function test_legacy_application_links_work_for_the_applicant_without_school_history(): void
+    {
+        $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
+        $application = $this->createApplicantRecord($applicant);
+
+        $this->actingAs($applicant)->get('/application/slip')->assertRedirect('/applications/' . $application->id . '/acknowledgment');
+        $this->get('/application-preview/' . $application->id)->assertOk()->assertSee($applicant->mat_id);
+        $this->actingAs(User::factory()->create())->get('/application-preview/' . $application->id)->assertNotFound();
     }
 
     public function test_users_menu_access_only_allows_managing_applicant_accounts(): void

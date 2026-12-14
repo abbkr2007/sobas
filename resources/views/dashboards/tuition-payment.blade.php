@@ -1,59 +1,70 @@
 @php
-    $instalments = $tuitionPlan['instalments'];
     $paid = $tuitionPlan['paid'];
-    $nextInstalment = $paid->has(1) ? 2 : 1;
+    $checkoutLabels = [
+        \App\Models\TuitionPayment::IN_FULL => 'Pay in full',
+        1 => 'Pay instalment 1',
+        2 => 'Pay instalment 2',
+    ];
 @endphp
 
 <section class="dashboard-card dashboard-card__body" aria-labelledby="tuition-payment-title">
     <div class="dashboard-card__heading">
         <span class="portal-icon-tile"><x-portal-icon name="Wallet" size="22" /></span>
-        <div>
-            <h2 id="tuition-payment-title">Programme tuition</h2>
-            <p>{{ $tuitionPlan['programme'] }}</p>
-        </div>
+        <h2 id="tuition-payment-title" class="mb-0">School Fees</h2>
     </div>
 
     @if (session('status'))
         <p class="portal-message mt-3" role="status">{{ session('status') }}</p>
     @endif
 
-    @if ($instalments)
+    @if ($tuitionPlan['amounts'])
         <dl class="dashboard-application-details">
             <div>
-                <dt>Total tuition</dt>
+                <dt>Tuition amount</dt>
                 <dd>{{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amount']) }}</dd>
             </div>
-            @foreach ($instalments as $instalment => $amount)
+            @if ($tuitionPlan['portal_charge'] > 0)
                 <div>
-                    <dt>Instalment {{ $instalment }}</dt>
-                    <dd>
-                        {{ \App\Services\ApplicantFees::formatNaira($amount) }}
-                        @if ($paid->has($instalment))
-                            <span class="dashboard-status dashboard-status--positive">Paid</span>
-                        @endif
-                    </dd>
+                    <dt>One-time portal charge</dt>
+                    <dd>{{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['portal_charge']) }}</dd>
                 </div>
-            @endforeach
+            @endif
         </dl>
 
-        @if ($paid->has(2))
-            <p class="mb-0" role="status">Tuition paid in full.</p>
-        @else
-            @if ($nextInstalment === 1)
-                <p class="mb-2">Pay the first instalment to unlock the second.</p>
+        @if ($tuitionPlan['paid_in_full'])
+            <p role="status">School fees paid in full.</p>
+        @endif
+
+        @if ($paid->isNotEmpty())
+            <div class="d-flex flex-wrap gap-3 mb-3">
+                @foreach ($paid as $payment)
+                    <a href="{{ route('my-payment-history.receipt', ['tuition', $payment->id]) }}">
+                        {{ $payment->instalment === \App\Models\TuitionPayment::IN_FULL ? 'Download receipt' : 'Receipt for instalment ' . $payment->instalment }}
+                    </a>
+                @endforeach
+            </div>
+        @endif
+
+        @if ($tuitionPlan['checkout'])
+            @if (isset($tuitionPlan['checkout'][1]))
+                <p class="mb-2">If you pay in instalments, {{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amounts'][2]) }} will be due with the second payment.</p>
             @endif
-            <form method="POST" action="{{ route('tuition-payment.checkout', $nextInstalment) }}">
-                @csrf
-                <button class="portal-button portal-button--primary" type="submit">
-                    {{ $tuitionPlan['pending']->has($nextInstalment) ? 'Check or resume instalment' : 'Pay instalment' }}
-                    {{ $nextInstalment }}
-                    <x-portal-icon name="Arrow - Right" size="18" />
-                </button>
-            </form>
+            <p class="small mb-2">Paystack shows any processing fee at checkout.</p>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach ($tuitionPlan['checkout'] as $option => $amount)
+                    <form method="POST" action="{{ route('tuition-payment.checkout', $option) }}">
+                        @csrf
+                        <button class="portal-button {{ $loop->first ? 'portal-button--primary' : 'portal-button--secondary' }}" type="submit">
+                            {{ $tuitionPlan['pending'] ? 'Check or resume payment' : $checkoutLabels[$option] }}
+                            <span>{{ \App\Services\ApplicantFees::formatNaira($amount) }}</span>
+                        </button>
+                    </form>
+                @endforeach
+            </div>
         @endif
     @elseif ($tuitionPlan['amount'] === 0)
-        <p class="dashboard-application-note mb-0">This programme has no tuition payment due.</p>
+        <p class="dashboard-application-note mb-0">No school fees are due.</p>
     @else
-        <p class="dashboard-application-note mb-0">The admissions office will post your tuition amount here.</p>
+        <p class="dashboard-application-note mb-0">The admissions office will post your school fees amount here.</p>
     @endif
 </section>

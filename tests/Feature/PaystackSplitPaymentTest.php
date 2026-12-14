@@ -111,6 +111,19 @@ class PaystackSplitPaymentTest extends TestCase
         $this->assertSame('Please complete the application details before paying.', session('error'));
     }
 
+    public function test_checkout_returns_to_registration_when_paystack_is_unavailable(): void
+    {
+        config(['paystack.administration_subaccount' => 'ACCT_admin123']);
+        $request = $this->paymentRequest(['email' => 'applicant@example.com', 'amount' => 1100000]);
+        Paystack::shouldReceive('getAuthorizationUrl')->once()->andThrow(new \RuntimeException('Gateway unavailable'));
+
+        $response = (new RegisteredUserController)->redirectToGateway($request);
+
+        $this->assertSame(route('register'), $response->getTargetUrl());
+        $this->assertSame('Payment checkout is temporarily unavailable. Please try again.', session('error'));
+        $this->assertSame('applicant@example.com', $request->session()->get('user_data.email'));
+    }
+
     /** @dataProvider mismatchedTransactions */
     public function test_callback_rejects_mismatched_payments_before_creating_an_applicant($amount, $currency, $email)
     {

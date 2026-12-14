@@ -90,12 +90,6 @@ public function downloadQR()
         return $pdf->download('user-qr-code.pdf');
     }
 
-    public function submit_paper(Request $request)
-    {
-        $assets = ['chart', 'animation'];
-        return view('submit-paper.submit-paper', compact('assets'));
-    }
-
     /*
      * Menu Style Routs
      */

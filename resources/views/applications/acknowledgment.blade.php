@@ -124,12 +124,12 @@
             <div class="details" style="margin-bottom:10px;">
                 <table>
                     <tr><th>#</th><th>School Name</th><th>From</th><th>To</th></tr>
-                    @foreach($application->schools as $i=>$school)
+                    @foreach($application->schools ?? [] as $i => $school)
                     <tr>
                         <td>{{ $i+1 }}</td>
-                        <td>{{ $school['name'] }}</td>
-                        <td>{{ $school['from'] }}</td>
-                        <td>{{ $school['to'] }}</td>
+                        <td>{{ $school['name'] ?? '' }}</td>
+                        <td>{{ $school['from'] ?? '' }}</td>
+                        <td>{{ $school['to'] ?? '' }}</td>
                     </tr>
                     @endforeach
                 </table>
@@ -144,7 +144,7 @@
                 </table>
                 <table>
                     <tr><th>Subject</th><th>Grade</th></tr>
-                    @foreach($application->first_subjects as $i=>$sub)
+                    @foreach($application->first_subjects ?? [] as $i => $sub)
                     <tr><td>{{ $sub }}</td><td>{{ $application->first_grades[$i] ?? '' }}</td></tr>
                     @endforeach
                 </table>
@@ -160,7 +160,7 @@
                 </table>
                 <table>
                     <tr><th>Subject</th><th>Grade</th></tr>
-                    @foreach($application->second_subjects as $i=>$sub)
+                    @foreach($application->second_subjects ?? [] as $i => $sub)
                     <tr><td>{{ $sub }}</td><td>{{ $application->second_grades[$i] ?? '' }}</td></tr>
                     @endforeach
                 </table>

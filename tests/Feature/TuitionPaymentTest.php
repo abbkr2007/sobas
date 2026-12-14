@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Application;
 use App\Models\ConfirmationFeePayment;
+use App\Models\Setting;
+use App\Models\TuitionPayment;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
@@ -29,10 +32,7 @@ class TuitionPaymentTest extends TestCase
         DB::purge('sqlite');
         $this->artisan('migrate')->assertExitCode(0);
 
-        DB::table('programme_tuition_fees')->insert([
-            ['programme' => 'Matric Science', 'amount' => 7025025],
-            ['programme' => 'Matric Arts', 'amount' => 5050000],
-        ]);
+        Setting::setSetting('school_fee', 7025025, 'integer');
     }
 
     public function test_tuition_is_available_only_after_verified_payment_and_admission_confirmation(): void
@@ -41,21 +41,30 @@ class TuitionPaymentTest extends TestCase
         [$user, $application] = $this->applicant('Admitted');
         $dashboard = route('dashboard', [], false);
         $checkout = route('tuition-payment.checkout', 1, false);
+        $fullCheckout = route('tuition-payment.checkout', TuitionPayment::IN_FULL, false);
         $this->actingAs($user);
 
         $confirmation = $this->payConfirmationFee($user, $application);
-        $this->get($dashboard)->assertOk()->assertDontSee('Programme tuition')->assertDontSee('₦70,250.25');
+        $this->get($dashboard)->assertOk()->assertDontSee('School Fees')->assertDontSee('₦70,250.25');
         $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
+        $this->post($fullCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
 
         $confirmation->update(['status' => 'pending']);
         $application->update(['status' => 'Confirmed']);
-        $this->get($dashboard)->assertOk()->assertDontSee('Programme tuition');
+        $this->get($dashboard)->assertOk()->assertDontSee('School Fees');
         $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
 
         $confirmation->update(['status' => 'success']);
-        $this->get($dashboard)->assertOk()->assertSee('Programme tuition')
-            ->assertSee('₦70,250.25')->assertSee('₦35,125.12')->assertSee('₦35,125.13')
-            ->assertDontSee('₦50,500.00')->assertSee($checkout)->assertDontSee(route('tuition-payment.checkout', 2));
+        $this->get($dashboard)->assertOk()->assertSee('School Fees')
+            ->assertSee('₦70,250.25')->assertSee('₦735.00')->assertSee('₦70,985.25')
+            ->assertSee('₦35,860.12')->assertSee('₦35,125.13')->assertSee($checkout)->assertSee($fullCheckout)
+            ->assertDontSee(route('tuition-payment.checkout', 2, false));
+
+        DB::table('programme_tuition_fees')->insert(['programme' => 'Matric Arts', 'amount' => 5050000]);
+        [$artsStudent, $artsApplication] = $this->applicant('Confirmed', 'matric_arts');
+        $this->payConfirmationFee($artsStudent, $artsApplication);
+        $this->actingAs($artsStudent)->get($dashboard)->assertOk()
+            ->assertSee('₦70,250.25')->assertSee('₦70,985.25')->assertDontSee('₦50,500.00');
         Http::assertNothingSent();
     }
 
@@ -71,13 +80,16 @@ class TuitionPaymentTest extends TestCase
         $dashboard = route('dashboard', [], false);
         $firstCheckout = route('tuition-payment.checkout', 1, false);
         $secondCheckout = route('tuition-payment.checkout', 2, false);
+        $fullCheckout = route('tuition-payment.checkout', TuitionPayment::IN_FULL, false);
         $this->post($secondCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
         Http::assertNothingSent();
 
         $this->post($firstCheckout)->assertRedirect('https://checkout.paystack.com/attempt-1');
         $firstPayment = $application->tuitionPayments()->firstOrFail();
-        $this->assertSame(3512512, $initialized[$firstPayment->reference]['amount']);
+        $this->assertSame(3586012, $initialized[$firstPayment->reference]['amount']);
+        $this->assertSame(73500, $firstPayment->portal_charge);
         $this->assertSame(route('tuition-payment.callback'), $initialized[$firstPayment->reference]['callback_url']);
+        $this->post($fullCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->post($firstCheckout)->assertRedirect($firstPayment->authorization_url);
         $this->assertCount(1, $initialized);
 
@@ -91,11 +103,13 @@ class TuitionPaymentTest extends TestCase
         $this->actingAs($user)->post($firstCheckout)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->assertSame('success', $firstPayment->fresh()->status);
 
-        DB::table('programme_tuition_fees')->where('programme', 'Matric Science')->update(['amount' => 9000000]);
-        $this->get($dashboard)->assertOk()->assertSee($secondCheckout)->assertSee('₦70,250.25');
+        Setting::setSetting('school_fee', 9000000, 'integer');
+        $this->get($dashboard)->assertOk()->assertSee($secondCheckout)->assertSee('₦70,250.25')->assertDontSee($fullCheckout);
+        $this->post($fullCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->post($secondCheckout)->assertRedirect('https://checkout.paystack.com/attempt-2');
         $secondPayment = $application->tuitionPayments()->where('instalment', 2)->firstOrFail();
         $this->assertSame(3512513, $initialized[$secondPayment->reference]['amount']);
+        $this->assertSame(0, $secondPayment->portal_charge);
 
         $verified[$secondPayment->reference] = ['status' => 'success'];
         $secondCallback = route('tuition-payment.callback', ['reference' => $secondPayment->reference], false);
@@ -104,11 +118,122 @@ class TuitionPaymentTest extends TestCase
         $this->post($secondCheckout)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->post(route('tuition-payment.checkout', 3, false))->assertNotFound();
         $this->assertCount(2, $initialized);
-        $this->assertSame(7025025, (int) $application->tuitionPayments()->where('status', 'success')->sum('amount'));
-        $this->get($dashboard)->assertOk()->assertSee('Tuition paid in full.');
+        $this->assertSame(7098525, (int) $application->tuitionPayments()->where('status', 'success')->sum('amount'));
+        $this->get($dashboard)->assertOk()->assertSee('School fees paid in full.')
+            ->assertSee('Receipt for instalment 1')->assertSee('Receipt for instalment 2');
         $this->get(route('my-payment-history.index', ['type' => 'tuition'], false))->assertOk()
-            ->assertSee('Tuition instalment 1')->assertSee('Tuition instalment 2')
+            ->assertSee('School fees (instalment 1)')->assertSee('School fees (instalment 2)')
             ->assertSee(route('my-payment-history.receipt', ['tuition', $secondPayment->id]));
+    }
+
+    public function test_full_payment_excludes_instalments_and_records_a_paystack_surcharge(): void
+    {
+        [$user, $application] = $this->applicant('Confirmed', '');
+        $this->payConfirmationFee($user, $application);
+        $this->actingAs($user);
+        $initialized = [];
+        $verified = [];
+        $this->fakePaystack($initialized, $verified);
+
+        $dashboard = route('dashboard', [], false);
+        $fullCheckout = route('tuition-payment.checkout', TuitionPayment::IN_FULL, false);
+        $firstCheckout = route('tuition-payment.checkout', 1, false);
+        $this->post($fullCheckout)->assertRedirect('https://checkout.paystack.com/attempt-1');
+        $payment = $application->tuitionPayments()->firstOrFail();
+        $this->assertSame(7098525, $initialized[$payment->reference]['amount']);
+        $this->assertSame(73500, $payment->portal_charge);
+        $this->post($firstCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
+
+        $callback = route('tuition-payment.callback', ['reference' => $payment->reference], false);
+        $verified[$payment->reference] = [
+            'status' => 'success',
+            'amount' => 7128525,
+            'requested_amount' => 7098525,
+            'fees' => 10000,
+        ];
+        $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('error');
+        $this->assertSame('pending', $payment->fresh()->status);
+
+        $verified[$payment->reference]['fees'] = 30000;
+        $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('success');
+        $this->assertSame(30000, $payment->fresh()->paystack_surcharge);
+        $this->post($firstCheckout)->assertRedirect($dashboard)->assertSessionHas('success');
+        $this->assertCount(1, $initialized);
+
+        $receipt = route('my-payment-history.receipt', ['tuition', $payment->id], false);
+        $this->get($dashboard)->assertOk()->assertSee('School fees paid in full.')
+            ->assertSee($receipt)->assertDontSee($firstCheckout)->assertDontSee($fullCheckout);
+        $this->get(route('my-payment-history.index', ['type' => 'tuition'], false))->assertOk()
+            ->assertSee('School fees (full payment)')->assertSee('NGN 71,285.25');
+        $this->get($receipt)->assertDownload('receipt-' . $payment->reference . '.pdf');
+    }
+
+    public function test_an_existing_instalment_keeps_its_original_price(): void
+    {
+        [$user, $application] = $this->applicant('Confirmed');
+        $this->payConfirmationFee($user, $application);
+        $application->tuitionPayments()->create([
+            'user_id' => $user->id,
+            'programme' => 'Matric Science',
+            'email' => $user->email,
+            'tuition_amount' => 5050001,
+            'instalment' => 1,
+            'amount' => 2525000,
+            'currency' => 'NGN',
+            'reference' => 'TUITION-BEFORE-SHARED-FEE',
+            'status' => 'success',
+            'authorization_url' => 'https://checkout.paystack.com/legacy',
+        ]);
+        $this->actingAs($user);
+        $initialized = [];
+        $verified = [];
+        $this->fakePaystack($initialized, $verified);
+
+        $this->get(route('dashboard', [], false))->assertOk()->assertSee('₦50,500.01')->assertDontSee('₦735.00');
+        $this->post(route('tuition-payment.checkout', 2, false))->assertRedirect('https://checkout.paystack.com/attempt-1');
+        $secondPayment = $application->tuitionPayments()->where('instalment', 2)->firstOrFail();
+        $this->assertSame(2525001, $initialized[$secondPayment->reference]['amount']);
+        $this->assertSame(0, $secondPayment->portal_charge);
+    }
+
+    public function test_an_unset_or_free_school_fee_never_starts_checkout(): void
+    {
+        Http::fake();
+        [$user, $application] = $this->applicant('Confirmed');
+        $this->payConfirmationFee($user, $application);
+        $this->actingAs($user);
+        $dashboard = route('dashboard', [], false);
+        $checkout = route('tuition-payment.checkout', TuitionPayment::IN_FULL, false);
+
+        Setting::where('key', 'school_fee')->delete();
+        $this->get($dashboard)->assertOk()->assertSee('The admissions office will post your school fees amount here.')
+            ->assertDontSee($checkout);
+        $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
+
+        Setting::setSetting('school_fee', 0, 'integer');
+        $this->get($dashboard)->assertOk()->assertSee('No school fees are due.')->assertDontSee($checkout);
+        $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
+        Http::assertNothingSent();
+    }
+
+    public function test_confirmed_students_can_open_the_dashboard_during_a_schema_upgrade(): void
+    {
+        Http::fake();
+        [$user, $application] = $this->applicant('Confirmed');
+        $this->payConfirmationFee($user, $application);
+        $this->actingAs($user);
+        $dashboard = route('dashboard', [], false);
+        $checkout = route('tuition-payment.checkout', TuitionPayment::IN_FULL, false);
+        $callback = route('tuition-payment.callback', ['reference' => 'pending-tuition'], false);
+
+        Schema::drop('tuition_payments');
+        $this->get($dashboard)->assertOk()->assertSee('School fees payments are temporarily unavailable.');
+
+        (require database_path('migrations/2026_12_13_000003_create_tuition_payments_table.php'))->up();
+        $this->get($dashboard)->assertOk()->assertSee('School fees payments are temporarily unavailable.');
+        $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
+        $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('error');
+        Http::assertNothingSent();
     }
 
     public function test_a_new_attempt_requires_a_verified_failed_payment(): void
@@ -133,7 +258,7 @@ class TuitionPaymentTest extends TestCase
         $this->assertSame(1, $application->tuitionPayments()->where('status', 'pending')->count());
     }
 
-    private function applicant(string $status): array
+    private function applicant(string $status, string $programme = 'matric_science'): array
     {
         $user = User::factory()->create();
         $application = Application::create([
@@ -146,7 +271,7 @@ class TuitionPaymentTest extends TestCase
             'state' => 'Sokoto',
             'lga' => 'Wamakko',
             'country' => 'Nigeria',
-            'application_type' => 'matric_science',
+            'application_type' => $programme,
             'status' => $status,
             'email' => $user->email,
         ]);

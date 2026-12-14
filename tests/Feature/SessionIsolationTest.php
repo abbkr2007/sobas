@@ -121,7 +121,7 @@ class SessionIsolationTest extends TestCase
     {
         $old = $this->applicant($this->previous, 'Admitted', '00001');
         $this->postJson(route('admissions.programme', $old->id, false), ['programme' => 'Remedial Science'])->assertNotFound();
-        $this->postJson(route('admissions.confirm', $old->id, false))->assertJson(['success' => false]);
+        $this->postJson(route('admissions.confirm', $old->id, false))->assertNotFound()->assertJson(['success' => false]);
         $this->assertSame('Admitted', $old->fresh()->status);
         $user = User::create(['mat_id' => 'MAT2500001', 'academic_session_id' => $this->previous->id]);
         $this->deleteJson(route('users.destroy-by-session', [], false), ['academic_session_id' => $this->previous->id])->assertStatus(409);

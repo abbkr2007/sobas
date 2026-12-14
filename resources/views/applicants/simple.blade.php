@@ -197,7 +197,9 @@
         });
 
         function viewApplicant(id) {
-            window.open(`/application-preview/${id}`, '_blank');
+            @php($applicantUrl = route('applicants.show', '__ID__'))
+            const previewUrl = @json($applicantUrl);
+            window.open(previewUrl.replace('__ID__', encodeURIComponent(id)), '_blank', 'noopener');
         }
         
         function downloadSlip(id) {

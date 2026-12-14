@@ -4,10 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicSession;
-use App\Models\ProgrammeTuitionFee;
 use App\Models\Setting;
 use App\Services\AcademicSessionService;
 use App\Services\ApplicantFees;
+use App\Services\TuitionPayments;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -33,7 +33,7 @@ class RegistrationSettingsController extends Controller
             'applicationFee' => $fees['application_fee'],
             'administrationFee' => $fees['administration_fee'],
             'confirmationFee' => $fees['confirmation_fee'],
-            'tuitionFees' => ProgrammeTuitionFee::schedule(),
+            'schoolFee' => Setting::getSetting('school_fee'),
         ]);
     }
 
@@ -63,13 +63,12 @@ class RegistrationSettingsController extends Controller
             'application_fee_naira' => 'required|numeric|min:0.01|max:1000000',
             'administration_fee_naira' => 'required|numeric|min:0.01|max:1000000',
             'confirmation_fee_naira' => 'required|numeric|min:0.01|max:1000000',
-            'tuition_fees_naira' => 'sometimes|array:' . implode(',', config('programmes')),
-            'tuition_fees_naira.*' => [
-                'bail', 'nullable', 'numeric', 'min:0', 'max:' . ProgrammeTuitionFee::MAX_NAIRA,
+            'school_fee_naira' => [
+                'bail', 'sometimes', 'nullable', 'numeric', 'min:0', 'max:' . TuitionPayments::MAX_NAIRA,
                 'regex:/^\d+(?:\.\d{1,2})?$/D',
                 function ($attribute, $value, $fail) {
-                    if ($value > 0 && $value < ProgrammeTuitionFee::MIN_NAIRA_FOR_INSTALMENTS) {
-                        $fail('Enter 0 for free tuition or a minimum of ₦100 for two instalments.');
+                    if ($value > 0 && $value < TuitionPayments::MIN_NAIRA_FOR_INSTALMENTS) {
+                        $fail('Enter 0 for free tuition or at least ₦100 to allow two instalments.');
                     }
                 },
             ],
@@ -77,9 +76,9 @@ class RegistrationSettingsController extends Controller
             'viewing_academic_session_id' => 'nullable|exists:academic_sessions,id',
             'new_session_start_year' => 'nullable|integer|min:2000|max:2100|unique:academic_sessions,start_year',
         ], [
-            'tuition_fees_naira.*.regex' => 'Enter a tuition fee with up to two decimal places.',
+            'school_fee_naira.regex' => 'Enter school fees with up to two decimal places.',
         ], [
-            'tuition_fees_naira.*' => 'tuition fee',
+            'school_fee_naira' => 'school fees amount',
         ]);
 
         DB::transaction(function () use ($request, $data) {
@@ -89,15 +88,13 @@ class RegistrationSettingsController extends Controller
             Setting::setSetting('administration_fee', (int) round($request->administration_fee_naira * 100), 'integer');
             Setting::setSetting('confirmation_fee', (int) round($request->confirmation_fee_naira * 100), 'integer');
 
-            $tuitionFees = [];
-            foreach ($data['tuition_fees_naira'] ?? [] as $programme => $naira) {
-                $tuitionFees[] = [
-                    'programme' => $programme,
-                    'amount' => $naira === null ? null : (int) round($naira * 100),
-                ];
-            }
-            if ($tuitionFees) {
-                ProgrammeTuitionFee::upsert($tuitionFees, ['programme'], ['amount']);
+            if (array_key_exists('school_fee_naira', $data)) {
+                $schoolFee = $data['school_fee_naira'];
+                if ($schoolFee === null) {
+                    Setting::where('key', 'school_fee')->delete();
+                } else {
+                    Setting::setSetting('school_fee', (int) round($schoolFee * 100), 'integer');
+                }
             }
 
             if ($request->filled('new_session_start_year')) {

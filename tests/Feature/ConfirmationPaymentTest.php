@@ -140,6 +140,17 @@ class ConfirmationPaymentTest extends TestCase
         $this->assertSame('Admitted', $application->fresh()->status);
     }
 
+    public function test_confirmation_checkout_handles_gateway_errors_without_leaving_a_pending_payment(): void
+    {
+        $this->admittedApplication();
+        $this->actingAs($this->applicantUser());
+        Paystack::shouldReceive('getAuthorizationUrl')->once()->andThrow(new \RuntimeException('Gateway unavailable'));
+
+        $this->post(route('confirmation-payment.checkout', [], false))->assertRedirect('/dashboard')
+            ->assertSessionHas('error')->assertSessionMissing('confirmation_payment');
+        $this->assertDatabaseCount('confirmation_fee_payments', 0);
+    }
+
     public function test_admin_settings_save_all_fee_values_in_kobo(): void
     {
         $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);

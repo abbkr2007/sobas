@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Mail\DocumentSubmittedMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\Status_Update;
-use app\Mail\DocumentSubmittedMail;
-use Illuminate\Support\Facades\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DocumentController extends Controller
 {
@@ -21,6 +22,8 @@ class DocumentController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless(Schema::hasTable('documents'), 404);
+
         // Validate the form data including the file
         $request->validate([
             'document_title' => 'required|string|max:255',
@@ -50,13 +53,11 @@ class DocumentController extends Controller
             'user_id' => Auth::id(),
         ]);
 
-           // Correctly retrieve the newly created document
-        // $document = Document::find($document->id);
-        $document = Document::with('creator')->find($document->id);
-        // dd($document->creator);
-        echo $document->creator->name;
-        // Send email notification
-        Mail::to(Auth::user()->email)->send(new DocumentSubmittedMail($document));
+        try {
+            Mail::to(Auth::user()->email)->send(new DocumentSubmittedMail($document->load('creator')));
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
 
         return redirect()->back()->with('success', 'Document submitted successfully.');
     }
@@ -79,6 +80,8 @@ class DocumentController extends Controller
      */
     public function history()
     {
+        abort_unless(view()->exists('documents.history') && Schema::hasTable('documents'), 404);
+
         // Get the currently authenticated user's ID
         $userId = Auth::id();
 
@@ -98,6 +101,8 @@ class DocumentController extends Controller
 
     public function download($id)
     {
+        abort_unless(Schema::hasTable('documents'), 404);
+
         // Find the document
         $document = Document::findOrFail($id);
 
@@ -106,7 +111,7 @@ class DocumentController extends Controller
 
         // dd($filePath);
         // Check if the file exists
-        if (file_exists($filePath)) {
+        if (is_file($filePath) && is_readable($filePath)) {
             // Return the file for download
             return response()->download($filePath);
         }
@@ -117,6 +122,8 @@ class DocumentController extends Controller
 
     public function destroy($id)
     {
+        abort_unless(Schema::hasTable('documents'), 404);
+
         // Find the document
         $document = Document::findOrFail($id);
 
@@ -124,9 +131,8 @@ class DocumentController extends Controller
         $filePath = storage_path("app/{$document->document_path}");
 
         // Check if the file exists
-        if (file_exists($filePath)) {
-            // Delete the file from the storage
-            unlink($filePath);
+        if (is_file($filePath) && !File::delete($filePath)) {
+            return redirect()->back()->with('error', 'The document file could not be deleted.');
         }
 
         // Delete the document record from the database

@@ -45,12 +45,25 @@
         </header>
         <h1 class="receipt-title">Payment Receipt</h1>
         <p class="receipt-subtitle">Keep this receipt for your records.</p>
+        @php
+            $portalCharge = (int) ($payment->portal_charge ?? 0);
+            $paystackSurcharge = (int) ($payment->paystack_surcharge ?? 0);
+        @endphp
         <section class="amount-panel">
-            <div class="amount-label">Amount received</div>
-            <div class="amount">{{ $payment->currency }} {{ number_format(((int) $payment->amount) / 100, 2) }}</div>
+            <div class="amount-label">Amount paid</div>
+            <div class="amount">{{ $payment->currency }} {{ number_format(($payment->amount + $paystackSurcharge) / 100, 2) }}</div>
         </section>
         <table>
             <tr><td>Payment type</td><td>{{ $paymentType }}</td></tr>
+            @if ($portalCharge || $paystackSurcharge)
+                <tr><td>Tuition portion</td><td>{{ $payment->currency }} {{ number_format(($payment->amount - $portalCharge) / 100, 2) }}</td></tr>
+            @endif
+            @if ($portalCharge)
+                <tr><td>Portal charge</td><td>{{ $payment->currency }} {{ number_format($portalCharge / 100, 2) }}</td></tr>
+            @endif
+            @if ($paystackSurcharge)
+                <tr><td>Paystack processing fee</td><td>{{ $payment->currency }} {{ number_format($paystackSurcharge / 100, 2) }}</td></tr>
+            @endif
             <tr><td>Applicant</td><td>{{ trim(($payment->first_name ?? '') . ' ' . ($payment->last_name ?? '')) ?: 'Applicant' }}</td></tr>
             <tr><td>Matric number</td><td>{{ $payment->matric_number ?: '—' }}</td></tr>
             <tr><td>Email</td><td>{{ $payment->email ?: '—' }}</td></tr>

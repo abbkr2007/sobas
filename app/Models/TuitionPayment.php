@@ -6,6 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class TuitionPayment extends Model
 {
+    public const IN_FULL = 0;
+
+    public const PAYMENT_LABELS = [
+        self::IN_FULL => 'School fees (full payment)',
+        1 => 'School fees (instalment 1)',
+        2 => 'School fees (instalment 2)',
+    ];
+
     protected $fillable = [
         'user_id',
         'programme',
@@ -13,6 +21,8 @@ class TuitionPayment extends Model
         'tuition_amount',
         'instalment',
         'amount',
+        'portal_charge',
+        'paystack_surcharge',
         'currency',
         'reference',
         'transaction_id',
@@ -24,5 +34,7 @@ class TuitionPayment extends Model
         'tuition_amount' => 'integer',
         'instalment' => 'integer',
         'amount' => 'integer',
+        'portal_charge' => 'integer',
+        'paystack_surcharge' => 'integer',
     ];
 }

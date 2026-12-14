@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use App\Models\Application;
-use App\Models\User;
 
 class ApplicationController extends Controller
 {
@@ -17,55 +16,58 @@ class ApplicationController extends Controller
     }
 
     public function store(Request $request)
-    
     {
-        abort_unless($request->user()->user_type === 'user', 403);
+        $user = $request->user();
+        abort_unless($user->user_type === 'user' && filled($user->mat_id), 403);
 
         $data = $request->validate([
-            'application_id'        => 'required',
-            'surname'                => 'required',
-            'firstname'              => 'required',
-            'middlename'              => 'nullable',
-            'phone'                  => 'required',
-            'email'                  => 'required|email',
-            'dob'                    => 'required|date',
-            'place_of_birth'         => 'nullable',
-            'gender'                  => 'required',
-            'state'                   => 'required',
-            'lga'                     => 'required',
-            'town'                    => 'nullable',
-            'country'                 => 'required',
-            'foreign_country'         => 'nullable',
-            'home_address'             => 'nullable',
-            'guardian'                 => 'nullable',
-            'guardian_address'         => 'nullable',
-            'guardian_phone'           => 'nullable',
-            'application_type'         => ['required', 'string', Rule::in(config('programmes'))],
-
-            'school_name.*'             => 'required',
-            'school_from.*'              => 'required',
-            'school_to.*'                => 'required',
-
-            'first_exam_type'             => 'required',
-            'first_exam_year'              => 'required',
-            'first_exam_number'            => 'required',
-            'first_center_number'          => 'required',
-            'first_subject.*'               => 'required',
-            'first_grade.*'                  => 'required',
-
-            'second_exam_type'                => 'nullable',
-            'second_exam_year'                 => 'nullable',
-            'second_exam_number'               => 'nullable',
-            'second_center_number'             => 'nullable',
-            'second_subject.*'                  => 'nullable',
-            'second_grade.*'                     => 'nullable',
-
+            'application_id' => ['required', 'string', Rule::in([$user->mat_id])],
+            'surname' => 'required|string|max:255',
+            'firstname' => 'required|string|max:255',
+            'middlename' => 'nullable|string|max:255',
+            'phone' => 'required|string|max:255',
+            'email' => 'required|email|max:255',
+            'dob' => 'required|date',
+            'place_of_birth' => 'nullable|string|max:255',
+            'gender' => 'required|string|max:255',
+            'state' => 'required|string|max:255',
+            'lga' => 'required|string|max:255',
+            'town' => 'nullable|string|max:255',
+            'country' => 'required|string|max:255',
+            'foreign_country' => 'nullable|string|max:255',
+            'home_address' => 'nullable|string|max:255',
+            'guardian' => 'nullable|string|max:255',
+            'guardian_address' => 'nullable|string|max:255',
+            'guardian_phone' => 'nullable|string|max:255',
+            'application_type' => ['required', 'string', Rule::in(config('programmes'))],
+            'school_name' => 'nullable|array',
+            'school_name.*' => 'required|string',
+            'school_from' => 'nullable|array',
+            'school_from.*' => 'required|string',
+            'school_to' => 'nullable|array',
+            'school_to.*' => 'required|string',
+            'first_exam_type' => 'required|string|max:255',
+            'first_exam_year' => 'required|string|max:255',
+            'first_exam_number' => 'required|string|max:255',
+            'first_center_number' => 'required|string|max:255',
+            'first_subject' => 'nullable|array',
+            'first_subject.*' => 'required|string',
+            'first_grade' => 'nullable|array',
+            'first_grade.*' => 'required|string',
+            'second_exam_type' => 'nullable|string|max:255',
+            'second_exam_year' => 'nullable|string|max:255',
+            'second_exam_number' => 'nullable|string|max:255',
+            'second_center_number' => 'nullable|string|max:255',
+            'second_subject' => 'nullable|array',
+            'second_subject.*' => 'nullable|string',
+            'second_grade' => 'nullable|array',
+            'second_grade.*' => 'nullable|string',
             'photo' => 'required|image|max:2048',
         ]);
 
         if ($request->hasFile('photo')) {
             $photo = $request->file('photo');
-            $extension = strtolower($photo->getClientOriginalExtension());
+            $extension = $photo->extension();
             $matNo = preg_replace('/[^A-Za-z0-9_-]/', '', $data['application_id']);
 
             $uniqueName = $matNo . '.' . ($extension ?: 'jpg');
@@ -80,25 +82,21 @@ class ApplicationController extends Controller
         }
 
         $schools = [];
-        if ($request->school_name) {
-            foreach ($request->school_name as $i => $name) {
-                if ($name) {
-                    $schools[] = [
-                        'name' => $name,
-                        'from' => $request->school_from[$i] ?? null,
-                        'to' => $request->school_to[$i] ?? null
-                    ];
-                }
-            }
+        foreach ($data['school_name'] ?? [] as $i => $name) {
+            $schools[] = [
+                'name' => $name,
+                'from' => $data['school_from'][$i] ?? null,
+                'to' => $data['school_to'][$i] ?? null,
+            ];
         }
         $data['schools'] = $schools;
 
-        $data['first_subjects'] = $request->first_subject ?? [];
-        $data['first_grades'] = $request->first_grade ?? [];
-        $data['second_subjects'] = $request->second_subject ?? [];
-        $data['second_grades'] = $request->second_grade ?? [];
+        $data['first_subjects'] = $data['first_subject'] ?? [];
+        $data['first_grades'] = $data['first_grade'] ?? [];
+        $data['second_subjects'] = $data['second_subject'] ?? [];
+        $data['second_grades'] = $data['second_grade'] ?? [];
         $data['status'] = 'Pending';
-        $data['academic_session_id'] = User::where('mat_id', $data['application_id'])->value('academic_session_id');
+        $data['academic_session_id'] = $user->academic_session_id;
 
         $application = Application::create($data);
 
@@ -129,5 +127,15 @@ class ApplicationController extends Controller
         $application = $query->findOrFail($id);
 
         return view('applications.acknowledgment', compact('application'));
+    }
+
+    public function slip(Request $request)
+    {
+        $user = $request->user();
+        abort_unless($user->user_type === 'user' && filled($user->mat_id), 403);
+
+        $application = Application::where('application_id', $user->mat_id)->firstOrFail();
+
+        return redirect()->route('applications.show', $application);
     }
 }

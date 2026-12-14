@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Application;
 use App\Models\User;
 use App\Services\AcademicSessionService;
 use App\Models\AcademicSession;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class UserController extends Controller
 {
@@ -77,41 +80,49 @@ class UserController extends Controller
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-public function inlineUpdate(Request $request)
-{
-    $user = app(AcademicSessionService::class)->scope(User::where('user_type', 'user'))->findOrFail($request->id);
+    public function inlineUpdate(Request $request)
+    {
+        $target = $request->validate([
+            'id' => ['required', 'integer', 'min:1'],
+            'column' => ['bail', 'required', 'string', Rule::in(['mat_id', 'first_name', 'last_name', 'email', 'phone_number', 'plain_password'])],
+        ]);
+        $user = app(AcademicSessionService::class)->scope(User::where('user_type', 'user'))->findOrFail($target['id']);
+        $column = $target['column'];
+        $rules = [
+            'mat_id' => ['present', 'nullable', 'string', 'max:255', Rule::unique('users', 'mat_id')->ignore($user)],
+            'first_name' => ['required', 'string', 'max:255'],
+            'last_name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user)],
+            'phone_number' => ['present', 'nullable', 'string', 'max:255'],
+            'plain_password' => ['present', 'nullable', 'string', 'regex:/\A[^\x00]{1,72}\z/'],
+        ];
+        $data = $request->validate(['value' => $rules[$column]], [
+            'value.regex' => 'Use a password up to 72 bytes with no null characters.',
+        ], ['value' => str_replace('_', ' ', $column)]);
+        $value = $data['value'];
 
-    try {
-        // Allowed fields to update
-        $allowed = ['mat_id','first_name','last_name','email','phone_number','plain_password'];
-
-        if (!in_array($request->column, $allowed)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid column name'
-            ], 400);
+        if ($column === 'mat_id' && $value !== $user->mat_id && filled($user->mat_id)
+            && Application::where('application_id', $user->mat_id)->exists()) {
+            throw ValidationException::withMessages(['value' => 'This matric number is linked to an existing application.']);
         }
 
-        // If empty, store null
-        $value = $request->value === '' ? null : $request->value;
-
-        $user->{$request->column} = $value;
-
-        // If updating plain_password, also update hashed password
-        if ($request->column === 'plain_password' && $value !== null) {
+        $user->{$column} = $value;
+        if ($column === 'plain_password' && $value !== null) {
             $user->password = Hash::make($value);
         }
 
-        $user->save();
+        try {
+            $user->save();
+        } catch (QueryException $exception) {
+            if ((string) $exception->getCode() !== '23000') {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['value' => 'This value conflicts with an existing record.']);
+        }
 
         return response()->json(['success' => true]);
-    } catch (\Throwable $e) {
-        return response()->json([
-            'success' => false,
-            'message' => $e->getMessage()
-        ], 500);
     }
-}
 
     public function destroy($id)
     {

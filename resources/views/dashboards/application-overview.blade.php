@@ -20,7 +20,7 @@
             @elseif ($confirmed)
                 <h2 id="application-status-title">Admission confirmed</h2>
                 @unless ($feePaid)
-                    <p>Contact the admissions office to verify your confirmation fee and unlock tuition payments.</p>
+                    <p>Contact the admissions office to verify your confirmation fee so you can pay school fees.</p>
                 @endunless
             @else
                 <h2 id="application-status-title">Application submitted</h2>
@@ -92,4 +92,6 @@
 
 @if ($tuitionPlan)
     @include('dashboards.tuition-payment')
+@elseif ($confirmed && $feePaid)
+    <p class="portal-message" role="status">School fees payments are temporarily unavailable.</p>
 @endif

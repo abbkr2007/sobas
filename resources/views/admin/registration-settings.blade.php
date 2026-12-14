@@ -72,7 +72,7 @@
             </nav>
 
             <form method="POST" action="{{ route('admin.registration.update') }}" id="applicationControlForm" novalidate
-                  data-initial-step="{{ $errors->hasAny(['application_fee_naira', 'administration_fee_naira', 'confirmation_fee_naira', 'tuition_fees_naira', 'tuition_fees_naira.*']) ? 3 : ($errors->hasAny(['academic_session_id', 'viewing_academic_session_id', 'new_session_start_year']) ? 2 : 1) }}">
+                  data-initial-step="{{ $errors->hasAny(['application_fee_naira', 'administration_fee_naira', 'confirmation_fee_naira', 'school_fee_naira']) ? 3 : ($errors->hasAny(['academic_session_id', 'viewing_academic_session_id', 'new_session_start_year']) ? 2 : 1) }}">
                 @csrf
 
                 <section class="settings-panel settings-section form-panel mb-4 wizard-pane" id="portal-access-step" role="tabpanel" aria-labelledby="wizard-tab-1" data-step-panel="1">
@@ -175,26 +175,25 @@
                         </div>
                     </div>
                     <fieldset class="tuition-settings mt-4 pt-4" aria-describedby="tuition-settings-help">
-                        <legend class="panel-title mb-1">Programme tuition fees (NGN)</legend>
-                        <p class="panel-text" id="tuition-settings-help">Students see their programme’s tuition after their confirmation fee is verified and you confirm their admission. They pay in two instalments. Enter 0 for free tuition or leave the amount blank until it is set.</p>
-                        @error('tuition_fees_naira')<p class="text-danger small" role="alert">{{ $message }}</p>@enderror
+                        <legend class="panel-title mb-1">School Fees</legend>
+                        <p class="panel-text" id="tuition-settings-help">Set one amount for all programmes. Students can pay in full or in two instalments after admission is confirmed and their confirmation fee is verified.</p>
                         <div class="row g-3">
-                            @foreach ($tuitionFees as $programme => $amount)
-                                @php
-                                    $fieldId = 'tuition-fee-' . $loop->iteration;
-                                    $errorKey = 'tuition_fees_naira.' . $programme;
-                                    $value = old($errorKey, $amount === null ? '' : number_format($amount / 100, 2, '.', ''));
-                                @endphp
-                                <div class="col-sm-6 col-xl-4">
-                                    <label class="form-label" for="{{ $fieldId }}">{{ $programme }}</label>
-                                    <input class="form-control @error($errorKey) is-invalid @enderror" id="{{ $fieldId }}"
-                                           name="tuition_fees_naira[{{ $programme }}]" type="number" inputmode="decimal"
-                                           min="0" max="{{ \App\Models\ProgrammeTuitionFee::MAX_NAIRA }}" step="0.01"
-                                           value="{{ is_scalar($value) ? $value : '' }}"
-                                           @error($errorKey) aria-invalid="true" aria-describedby="{{ $fieldId }}-error" @enderror>
-                                    @error($errorKey)<div class="invalid-feedback" id="{{ $fieldId }}-error">{{ $message }}</div>@enderror
-                                </div>
-                            @endforeach
+                            <div class="col-sm-6 col-xl-4">
+                                @php($schoolFeeInput = old('school_fee_naira', $schoolFee === null ? '' : number_format($schoolFee / 100, 2, '.', '')))
+                                <label class="form-label fw-bold" for="schoolFee">School fees amount (NGN)</label>
+                                <input class="form-control @error('school_fee_naira') is-invalid @enderror" id="schoolFee"
+                                       name="school_fee_naira" type="number" inputmode="decimal" min="0"
+                                       max="{{ \App\Services\TuitionPayments::MAX_NAIRA }}" step="0.01"
+                                       value="{{ is_scalar($schoolFeeInput) ? $schoolFeeInput : '' }}" aria-describedby="school-fee-help"
+                                       @error('school_fee_naira') aria-invalid="true" @enderror>
+                                <div class="form-text" id="school-fee-help">Enter 0 for free tuition or leave blank until the amount is set.</div>
+                                @error('school_fee_naira')<div class="invalid-feedback" role="alert">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-sm-6 col-xl-4">
+                                <p class="form-label fw-bold">Portal charge</p>
+                                <p class="mb-1">{{ \App\Services\ApplicantFees::formatNaira(\App\Services\TuitionPayments::PORTAL_CHARGE) }}</p>
+                                <p class="form-text mb-0">Included once, with the first payment.</p>
+                            </div>
                         </div>
                     </fieldset>
                     <div class="wizard-actions">

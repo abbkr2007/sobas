@@ -28,6 +28,21 @@ class ConfirmationPaymentController extends Controller
         $fees = ApplicantFees::checkoutAmounts();
         $amount = $fees['confirmation_fee'] + $fees['administration_fee'];
         $reference = 'CONF-' . Str::uuid()->toString();
+
+        try {
+            $checkout = Paystack::getAuthorizationUrl([
+                'email' => $application->email,
+                'amount' => $amount,
+                'currency' => 'NGN',
+                'reference' => $reference,
+                'callback_url' => route('confirmation-payment.callback'),
+            ])->redirectNow();
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->route('dashboard')->with('error', 'Confirmation fee checkout is temporarily unavailable. Please try again.');
+        }
+
         $payment = ConfirmationFeePayment::create([
             'application_id' => $application->id,
             'user_id' => $user->id,
@@ -43,13 +58,7 @@ class ConfirmationPaymentController extends Controller
             'user_id' => $user->id,
         ]);
 
-        return Paystack::getAuthorizationUrl([
-            'email' => $application->email,
-            'amount' => $amount,
-            'currency' => 'NGN',
-            'reference' => $reference,
-            'callback_url' => route('confirmation-payment.callback'),
-        ])->redirectNow();
+        return $checkout;
     }
 
     public function callback(Request $request)

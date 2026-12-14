@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -43,19 +44,31 @@ class AdminUserController extends Controller
             }],
         ] + $this->menuRules());
 
-        DB::transaction(function () use ($data) {
-            $admin = User::create([
-                'first_name' => $data['first_name'],
-                'last_name' => $data['last_name'],
-                'email' => $data['email'],
-                'password' => Hash::make($data['password']),
-                'user_type' => User::STAFF_ADMIN_TYPE,
-            ]);
+        $menus = $data['menus'] ?? [];
+        try {
+            DB::transaction(function () use ($data, $menus) {
+                $admin = User::create([
+                    'first_name' => $data['first_name'],
+                    'last_name' => $data['last_name'],
+                    'email' => $data['email'],
+                    'password' => Hash::make($data['password']),
+                    'user_type' => User::STAFF_ADMIN_TYPE,
+                ]);
 
-            $this->syncMenus($admin, $data['menus'] ?? []);
-        }, 3);
+                if ($menus) {
+                    $this->syncMenus($admin, $menus);
+                }
+            }, 3);
+        } catch (QueryException $exception) {
+            report($exception);
 
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
+            return back()->withInput($request->only(['first_name', 'last_name', 'email', 'menus']))
+                ->with('error', 'The database could not save the admin account. Please try again.');
+        }
+
+        if ($menus) {
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
+        }
 
         return redirect()->route('admin-users.index')->with('success', 'Admin account created.');
     }
@@ -72,10 +85,17 @@ class AdminUserController extends Controller
     {
         $data = $request->validate($this->menuRules());
 
-        DB::transaction(function () use ($id, $data) {
-            $admin = User::where('user_type', User::STAFF_ADMIN_TYPE)->lockForUpdate()->findOrFail($id);
-            $this->syncMenus($admin, $data['menus'] ?? []);
-        }, 3);
+        try {
+            DB::transaction(function () use ($id, $data) {
+                $admin = User::where('user_type', User::STAFF_ADMIN_TYPE)->lockForUpdate()->findOrFail($id);
+                $this->syncMenus($admin, $data['menus'] ?? []);
+            }, 3);
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return back()->withInput($request->only('menus'))
+                ->with('error', 'The database could not save the menu access. Please try again.');
+        }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -85,8 +105,8 @@ class AdminUserController extends Controller
     private function menuRules(): array
     {
         return [
-            'menus' => ['sometimes', 'array'],
-            'menus.*' => ['required', 'string', 'distinct', Rule::in(array_keys(User::ADMIN_MENUS))],
+            'menus' => ['nullable', 'array'],
+            'menus.*' => ['string', 'distinct', Rule::in(array_keys(User::ADMIN_MENUS))],
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Application;
 use App\Services\AcademicSessionService;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Http\Response;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use App\Services\ConfirmedApplicantPhoto;
 use App\Services\ConfirmationNumber;
+use Illuminate\Validation\Rule;
 
 class ApplicantController extends Controller
 {
@@ -29,7 +31,8 @@ class ApplicantController extends Controller
 
     private function selectedProgramme(Request $request): ?string
     {
-        $programme = trim((string) $request->input('programme', ''));
+        $programme = $request->input('programme');
+        $programme = is_string($programme) ? trim($programme) : '';
 
         return $programme !== '' ? $programme : null;
     }
@@ -578,64 +581,26 @@ class ApplicantController extends Controller
     public function updateField(Request $request, $id)
     {
         $applicant = $this->sessionApplications('Pending')->findOrFail($id);
+        $field = $request->input('field');
+
+        if (!in_array($field, ['application_type', 'status'], true)) {
+            return response()->json(['success' => false, 'message' => 'Select a valid field.'], 400);
+        }
+
+        if ($field === 'status' && $request->input('value') === 'Confirmed') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Use Confirm in the Admissions list to confirm an admission.',
+            ], 422);
+        }
+
+        $choices = $field === 'status' ? ['Pending', 'Admitted'] : config('programmes');
+        $data = $request->validate(['value' => ['required', 'string', Rule::in($choices)]]);
+        $value = $data['value'];
 
         try {
-            // Handle both form data and JSON requests
-            $field = $request->input('field') ?? $request->json('field');
-            $value = $request->input('value') ?? $request->json('value');
-            
-            // Log the request for debugging
-            Log::info('Update field request:', [
-                'id' => $id,
-                'field' => $field,
-                'value' => $value,
-                'method' => $request->method(),
-                'content_type' => $request->header('Content-Type'),
-                'all_data' => $request->all()
-            ]);
-            
-            // Validate allowed fields
-            $allowedFields = ['application_type', 'status'];
-            if (!in_array($field, $allowedFields)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Invalid field: ' . $field
-                ], 400);
-            }
-            
-            // Validate required data
-            if (empty($field) || $value === null) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Field and value are required'
-                ], 400);
-            }
-
-            if ($field === 'status' && $value === 'Confirmed') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Use Confirm in the Admissions list to confirm an admission.',
-                ], 422);
-            }
-
-            if ($field === 'status' && !in_array($value, ['Pending', 'Admitted'], true)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Select Pending or Admitted as the status.',
-                ], 422);
-            }
-            
-            // Update the field
-            $oldStatus = $applicant->status;
-            $applicant->$field = $value;
+            $applicant->{$field} = $value;
             $applicant->save();
-
-            Log::info('Field updated successfully:', [
-                'id' => $id,
-                'field' => $field,
-                'old_value' => $applicant->getOriginal($field),
-                'new_value' => $value
-            ]);
 
             // Always send admitted email when status is set to Admitted
             if ($field === 'status' && $value === 'Admitted') {
@@ -664,16 +629,16 @@ class ApplicantController extends Controller
             
             return response()->json([
                 'success' => false,
-                'message' => 'Error updating field: ' . $e->getMessage()
+                'message' => 'The application could not be updated.',
             ], 500);
         }
     }
 
     public function admissionLetter($id)
     {
+        $applicant = $this->sessionApplications('Admitted')->findOrFail($id);
+
         try {
-            $applicant = $this->sessionApplications('Admitted')->findOrFail($id);
-            
             $fullName = collect([$applicant->firstname, $applicant->middlename, $applicant->surname])
                        ->filter()
                        ->implode(' ');
@@ -684,9 +649,11 @@ class ApplicantController extends Controller
             return $letterContent;
             
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Error generating admission letter: ' . $e->getMessage()
+                'message' => 'The admission letter could not be generated.',
             ], 500);
         }
     }
@@ -1162,6 +1129,8 @@ HTML;
                     'status' => $application->status,
                 ]);
             });
+        } catch (ModelNotFoundException $e) {
+            return response()->json(['success' => false, 'message' => 'Applicant not found.'], 404);
         } catch (\Exception $e) {
             Log::error('Confirmation error: ' . $e->getMessage());
             return response()->json([

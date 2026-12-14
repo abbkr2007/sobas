@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Security;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 class PermissionController extends Controller
 {
@@ -38,16 +39,14 @@ class PermissionController extends Controller
      */
     public function store(Request $request)
     {
-        // Validate the request
-        $request->validate([
+        $data = $request->validate([
             'title' => 'required|string|max:255',
         ]);
 
-        // Create a new permission
-        $permission = new Permission();
-        $permission->name = $request->input('title');
-        $permission->title = $request->input('title');
-        $permission->save();
+        Permission::query()->upsert([
+            ['name' => $data['title'], 'guard_name' => 'web'],
+        ], ['name', 'guard_name'], ['name']);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return redirect()->back()->with('success', 'Permission created successfully!');
     }

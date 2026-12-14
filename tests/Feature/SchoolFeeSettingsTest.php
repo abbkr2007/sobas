@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\ApplicationConfirmationMail;
 use App\Models\AcademicSession;
 use App\Models\Application;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-class ProgrammeTuitionTest extends TestCase
+class SchoolFeeSettingsTest extends TestCase
 {
     protected function setUp(): void
     {
@@ -25,7 +26,7 @@ class ProgrammeTuitionTest extends TestCase
         $this->artisan('migrate')->assertExitCode(0);
     }
 
-    public function test_settings_save_and_clear_programme_tuition_without_changing_other_amounts(): void
+    public function test_admin_can_save_and_clear_the_shared_school_fee(): void
     {
         $admin = User::factory()->create(['user_type' => 'admin', 'mat_id' => null]);
         $settings = route('admin.registration.index', [], false);
@@ -33,38 +34,41 @@ class ProgrammeTuitionTest extends TestCase
 
         $this->actingAs($admin)->get($settings)->assertOk()
             ->assertSee('class="portal-workspace"', false)
-            ->assertSeeInOrder(['Application fee (NGN)', 'Confirmation fee (NGN)', 'Programme tuition fees (NGN)']);
+            ->assertSeeInOrder(['Application fee (NGN)', 'Confirmation fee (NGN)', 'School fees amount (NGN)', '₦735.00']);
 
-        $this->from($settings)->post($update, $this->settingsPayload([
-            'Matric Science' => '45000.50',
-            'JAMB Training Sociology' => '0',
-            'Remedial Arabic & Islamic Studies' => '32500.75',
-        ]))->assertRedirect($settings)->assertSessionHasNoErrors();
-
-        $this->assertDatabaseHas('programme_tuition_fees', ['programme' => 'Matric Science', 'amount' => 4500050]);
-        $this->assertDatabaseHas('programme_tuition_fees', ['programme' => 'JAMB Training Sociology', 'amount' => 0]);
-
-        $this->postJson($update, $this->settingsPayload(['Matric Science' => '40000.501', 'Unlisted programme' => '10']))
-            ->assertUnprocessable()->assertJsonValidationErrors(['tuition_fees_naira', 'tuition_fees_naira.Matric Science']);
-        $this->postJson($update, $this->settingsPayload(['Matric Science' => '99.99']))
-            ->assertUnprocessable()->assertJsonValidationErrors(['tuition_fees_naira.Matric Science']);
-
-        $this->from($settings)->post($update, $this->settingsPayload(['Matric Science' => '']))
+        $this->from($settings)->post($update, $this->settingsPayload('45000.50'))
             ->assertRedirect($settings)->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('programme_tuition_fees', ['programme' => 'Matric Science', 'amount' => null]);
-        $this->assertDatabaseHas('programme_tuition_fees', ['programme' => 'Remedial Arabic & Islamic Studies', 'amount' => 3250075]);
+
+        $this->assertSame(4500050, Setting::getSetting('school_fee'));
+        $this->assertSame(1250050, Setting::getSetting('application_fee'));
+        $this->assertSame(100000, Setting::getSetting('administration_fee'));
+        $this->assertSame(1000000, Setting::getSetting('confirmation_fee'));
+
+        $this->postJson($update, $this->settingsPayload('40000.501'))
+            ->assertUnprocessable()->assertJsonValidationErrors(['school_fee_naira']);
+        $this->postJson($update, $this->settingsPayload('99.99'))
+            ->assertUnprocessable()->assertJsonValidationErrors(['school_fee_naira']);
+        $this->assertSame(4500050, Setting::getSetting('school_fee'));
+
+        $this->from($settings)->post($update, $this->settingsPayload('0'))
+            ->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->assertSame(0, Setting::getSetting('school_fee'));
+
+        $this->from($settings)->post($update, $this->settingsPayload(''))
+            ->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->assertNull(Setting::getSetting('school_fee'));
 
         $this->post(route('logout', [], false))->assertRedirect(route('login', [], false));
         $this->get(route('register', [], false))->assertOk()
             ->assertSee('Continue to payment')->assertDontSee('View tuition fees by programme')
             ->assertDontSee('Application fee')->assertDontSee('Administration fee')->assertDontSee('Total due now')
-            ->assertDontSee('₦32,500.75')->assertDontSee('₦13,500.50');
+            ->assertDontSee('₦45,000.50')->assertDontSee('₦13,500.50');
     }
 
     public function test_applicants_choose_and_submit_programmes_without_tuition_prices(): void
     {
         Mail::fake();
-        DB::table('programme_tuition_fees')->insert(['programme' => 'JAMB Training Science', 'amount' => 7025025]);
+        Setting::setSetting('school_fee', 7025025, 'integer');
         $session = AcademicSession::create(['start_year' => 2026, 'end_year' => 2027, 'is_active' => true]);
         $applicant = User::factory()->create([
             'mat_id' => 'MAT' . Str::upper(Str::random(12)),
@@ -78,6 +82,8 @@ class ProgrammeTuitionTest extends TestCase
             ->assertDontSee('data-tuition', false)->assertDontSee('₦70,250.25');
         $this->postJson($submit, ['application_type' => 'Unknown programme'])->assertUnprocessable()
             ->assertJsonValidationErrors('application_type');
+        $this->postJson($submit, ['application_id' => 'MAT-OTHER', 'school_name' => 'School'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['application_id', 'school_name']);
 
         $photoPath = public_path('images/photos/' . $applicant->mat_id . '.png');
         try {
@@ -115,7 +121,7 @@ class ProgrammeTuitionTest extends TestCase
         $this->get($dashboard)->assertOk()->assertSee('JAMB Training Science')->assertDontSee('₦70,250.25');
     }
 
-    private function settingsPayload(array $tuition): array
+    private function settingsPayload(string $schoolFee): array
     {
         return [
             'registration_open' => '1',
@@ -123,7 +129,7 @@ class ProgrammeTuitionTest extends TestCase
             'application_fee_naira' => '12500.50',
             'administration_fee_naira' => '1000.00',
             'confirmation_fee_naira' => '10000.00',
-            'tuition_fees_naira' => $tuition,
+            'school_fee_naira' => $schoolFee,
         ];
     }
 }

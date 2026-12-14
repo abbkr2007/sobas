@@ -3,33 +3,63 @@
 namespace App\Services;
 
 use App\Models\Application;
-use App\Models\ProgrammeTuitionFee;
+use App\Models\Setting;
 use App\Models\TuitionPayment;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use UnexpectedValueException;
 
 class TuitionPayments
 {
-    public function plan(Application $application): array
-    {
-        $payments = $application->tuitionPayments()->oldest('id')->get();
-        $firstPayment = $payments->first();
-        $programme = $firstPayment->programme ?? $application->programme_name;
-        $amount = $firstPayment->tuition_amount ?? ProgrammeTuitionFee::amountFor($programme);
-        $instalments = [];
+    public const MAX_NAIRA = 1000000;
+    public const MIN_NAIRA_FOR_INSTALMENTS = 100;
+    public const PORTAL_CHARGE = 73500;
 
-        if ($amount !== null && $amount >= ProgrammeTuitionFee::MIN_NAIRA_FOR_INSTALMENTS * 100) {
-            $firstAmount = intdiv($amount, 2);
-            $instalments = [1 => $firstAmount, 2 => $amount - $firstAmount];
+    public function isAvailable(): bool
+    {
+        return Schema::hasColumns('tuition_payments', ['portal_charge', 'paystack_surcharge']);
+    }
+
+    public function plan(Application $application): ?array
+    {
+        if (!$this->isAvailable()) {
+            return null;
+        }
+
+        $payments = $application->tuitionPayments()
+            ->whereIn('status', ['success', 'pending'])->oldest('id')->get();
+        $firstPayment = $payments->first();
+        $amount = $firstPayment->tuition_amount ?? Setting::getSetting('school_fee');
+        $portalCharge = $firstPayment ? (int) $firstPayment->portal_charge : self::PORTAL_CHARGE;
+        $paid = $payments->where('status', 'success')->keyBy('instalment');
+        $pending = $payments->firstWhere('status', 'pending');
+        $paidInFull = $paid->has(TuitionPayment::IN_FULL) || ($paid->has(1) && $paid->has(2));
+        $amounts = [];
+
+        if ($amount >= self::MIN_NAIRA_FOR_INSTALMENTS * 100) {
+            $firstHalf = intdiv($amount, 2);
+            $amounts = [
+                TuitionPayment::IN_FULL => $amount + $portalCharge,
+                1 => $firstHalf + $portalCharge,
+                2 => $amount - $firstHalf,
+            ];
+        }
+
+        $options = $paid->has(1) ? [2] : [TuitionPayment::IN_FULL, 1];
+        if ($pending) {
+            $options = [$pending->instalment];
         }
 
         return [
-            'programme' => $programme,
+            'programme' => $firstPayment->programme ?? $application->programme_name ?? '',
             'amount' => $amount,
-            'instalments' => $instalments,
-            'paid' => $payments->where('status', 'success')->keyBy('instalment'),
-            'pending' => $payments->where('status', 'pending')->keyBy('instalment'),
+            'portal_charge' => $portalCharge,
+            'amounts' => $amounts,
+            'paid' => $paid,
+            'pending' => $pending,
+            'paid_in_full' => $paidInFull,
+            'checkout' => $paidInFull ? [] : array_intersect_key($amounts, array_flip($options)),
         ];
     }
 
@@ -70,14 +100,24 @@ class TuitionPayments
 
         if ($status === 'success') {
             $transactionId = (string) ($transaction['id'] ?? '');
+            $amountPaid = filter_var($transaction['amount'] ?? null, FILTER_VALIDATE_INT);
+            $surcharge = $amountPaid === false ? -1 : $amountPaid - $payment->amount;
             if (!ctype_digit($transactionId)
-                || (string) ($transaction['amount'] ?? '') !== (string) $payment->amount
+                || $surcharge < 0
+                || ($surcharge > 0 && (
+                    (string) ($transaction['requested_amount'] ?? '') !== (string) $payment->amount
+                    || (string) ($transaction['fees'] ?? '') !== (string) $surcharge
+                ))
                 || ($transaction['currency'] ?? null) !== $payment->currency
                 || strcasecmp((string) ($transaction['customer']['email'] ?? ''), $payment->email) !== 0) {
                 throw new UnexpectedValueException('The verified transaction did not match the tuition payment.');
             }
 
-            $payment->update(['status' => 'success', 'transaction_id' => $transactionId]);
+            $payment->update([
+                'status' => 'success',
+                'transaction_id' => $transactionId,
+                'paystack_surcharge' => $surcharge,
+            ]);
         } elseif (in_array($status, ['failed', 'reversed'], true)) {
             $payment->update(['status' => 'failed']);
         }

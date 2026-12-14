@@ -42,8 +42,8 @@
                         @endif
 
                         <fieldset aria-describedby="menu-help">
-                            <legend class="h6">Menu access</legend>
-                            <p id="menu-help" class="text-muted small mb-3">Each selection grants access to the section and its actions. Every admin can open the Dashboard.</p>
+                            <legend class="h6">Menu access (optional)</legend>
+                            <p id="menu-help" class="text-muted small mb-3">Leave the boxes unchecked for Dashboard-only access. You can assign menus later.</p>
                             <div class="row g-3">
                                 @foreach($menus as $key => $label)
                                     <div class="col-sm-6">

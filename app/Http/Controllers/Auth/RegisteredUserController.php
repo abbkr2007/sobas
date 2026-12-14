@@ -82,27 +82,33 @@ class RegisteredUserController extends Controller
         $userData['amount'] = $fees['application_fee'] + $fees['administration_fee'];
         $request->session()->put('user_data', $userData);
 
-        return Paystack::getAuthorizationUrl([
-            'email'  => $userData['email'],
-            'amount' => $userData['amount'],
-            'currency' => 'NGN',
-            'callback_url' => route('payment.callback'),
-            'subaccount' => $subaccount,
-            'transaction_charge' => $fees['application_fee'],
-            'bearer' => 'subaccount',
-        ])->redirectNow();
+        try {
+            return Paystack::getAuthorizationUrl([
+                'email'  => $userData['email'],
+                'amount' => $userData['amount'],
+                'currency' => 'NGN',
+                'callback_url' => route('payment.callback'),
+                'subaccount' => $subaccount,
+                'transaction_charge' => $fees['application_fee'],
+                'bearer' => 'subaccount',
+            ])->redirectNow();
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return redirect()->route('register')->with('error', 'Payment checkout is temporarily unavailable. Please try again.');
+        }
     }
 
     // Handle Paystack callback
     public function handleGatewayCallback(Request $request)
     {
+        $userData = $request->session()->get('user_data');
+        if (!$userData) {
+            return redirect('/')->with('error', 'Session expired or user data missing.');
+        }
+
         try {
             $paymentDetails = Paystack::getPaymentData();
-            $userData = $request->session()->get('user_data');
-
-            if (!$userData) {
-                return redirect('/')->with('error', 'Session expired or user data missing.');
-            }
 
             if ($paymentDetails['status'] && $paymentDetails['data']['status'] === 'success') {
 

@@ -290,7 +290,7 @@ class PaymentHistoryTest extends TestCase
 
         $this->get(route('my-payment-history.index', [], false))
             ->assertOk()
-            ->assertSee('Your application, confirmation, and tuition transactions')
+            ->assertSee('Your application, confirmation, and school fee payments')
             ->assertDontSee('Academic session')
             ->assertSee(route('my-payment-history.index'))
             ->assertSee('OWN-APP-REF')
