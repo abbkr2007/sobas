@@ -27,6 +27,8 @@ class TuitionPaymentTest extends TestCase
             'database.connections.sqlite.url' => null,
             'paystack.paymentUrl' => 'https://api.paystack.co',
             'paystack.secretKey' => 'tuition-test-key',
+            'paystack.tuition_company_subaccount' => 'ACCT_testCompany',
+            'paystack.tuition_pass_fees' => true,
         ]);
         URL::forceRootUrl('http://localhost');
         DB::purge('sqlite');
@@ -70,6 +72,7 @@ class TuitionPaymentTest extends TestCase
 
     public function test_checkout_tracks_two_verified_instalments_and_preserves_the_original_tuition(): void
     {
+        Setting::setSetting('school_fee', 8000000, 'integer');
         [$user, $application] = $this->applicant('Confirmed');
         $this->payConfirmationFee($user, $application);
         $this->actingAs($user);
@@ -86,8 +89,10 @@ class TuitionPaymentTest extends TestCase
 
         $this->post($firstCheckout)->assertRedirect('https://checkout.paystack.com/attempt-1');
         $firstPayment = $application->tuitionPayments()->firstOrFail();
-        $this->assertSame(3586012, $initialized[$firstPayment->reference]['amount']);
+        $this->assertSame(4073500, $initialized[$firstPayment->reference]['amount']);
         $this->assertSame(73500, $firstPayment->portal_charge);
+        $this->assertSame('ACCT_testCompany', $firstPayment->company_subaccount);
+        $this->assertSame([['subaccount' => 'ACCT_testCompany', 'share' => 73500]], $initialized[$firstPayment->reference]['split']['subaccounts']);
         $this->assertSame(route('tuition-payment.callback'), $initialized[$firstPayment->reference]['callback_url']);
         $this->post($fullCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->post($firstCheckout)->assertRedirect($firstPayment->authorization_url);
@@ -98,27 +103,35 @@ class TuitionPaymentTest extends TestCase
         $this->get($firstCallback)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->assertSame('pending', $firstPayment->fresh()->status);
 
-        $verified[$firstPayment->reference] = ['status' => 'success'];
+        $verified[$firstPayment->reference] = [
+            'status' => 'success', 'amount' => 4145686, 'fees' => 72186,
+            'split' => ['shares' => [
+                'integration' => 4000000, 'paystack' => 72186,
+                'subaccounts' => [['subaccount_code' => 'ACCT_testCompany', 'amount' => 73500]],
+            ]],
+        ];
         $this->actingAs(User::factory()->create())->get($firstCallback)->assertNotFound();
         $this->actingAs($user)->post($firstCheckout)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->assertSame('success', $firstPayment->fresh()->status);
 
         Setting::setSetting('school_fee', 9000000, 'integer');
-        $this->get($dashboard)->assertOk()->assertSee($secondCheckout)->assertSee('₦70,250.25')->assertDontSee($fullCheckout);
+        $this->get($dashboard)->assertOk()->assertSee($secondCheckout)->assertSee('₦80,000.00')->assertDontSee($fullCheckout);
         $this->post($fullCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->post($secondCheckout)->assertRedirect('https://checkout.paystack.com/attempt-2');
         $secondPayment = $application->tuitionPayments()->where('instalment', 2)->firstOrFail();
-        $this->assertSame(3512513, $initialized[$secondPayment->reference]['amount']);
+        $this->assertSame(4000000, $initialized[$secondPayment->reference]['amount']);
         $this->assertSame(0, $secondPayment->portal_charge);
+        $this->assertArrayNotHasKey('split', $initialized[$secondPayment->reference]);
 
-        $verified[$secondPayment->reference] = ['status' => 'success'];
+        $verified[$secondPayment->reference] = ['status' => 'success', 'amount' => 4071067, 'fees' => 71067];
         $secondCallback = route('tuition-payment.callback', ['reference' => $secondPayment->reference], false);
         $this->get($secondCallback)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->get($secondCallback)->assertRedirect($dashboard)->assertSessionHas('success');
+        $this->assertSame(71067, $secondPayment->fresh()->paystack_surcharge);
         $this->post($secondCheckout)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->post(route('tuition-payment.checkout', 3, false))->assertNotFound();
         $this->assertCount(2, $initialized);
-        $this->assertSame(7098525, (int) $application->tuitionPayments()->where('status', 'success')->sum('amount'));
+        $this->assertSame(8073500, (int) $application->tuitionPayments()->where('status', 'success')->sum('amount'));
         $this->get($dashboard)->assertOk()->assertSee('School fees paid in full.')
             ->assertSee('Receipt for instalment 1')->assertSee('Receipt for instalment 2');
         $this->get(route('my-payment-history.index', ['type' => 'tuition'], false))->assertOk()
@@ -128,6 +141,8 @@ class TuitionPaymentTest extends TestCase
 
     public function test_full_payment_excludes_instalments_and_records_a_paystack_surcharge(): void
     {
+        Setting::setSetting('school_fee', 8000000, 'integer');
+        config(['paystack.tuition_secret_key' => 'dedicated-tuition-test-key']);
         [$user, $application] = $this->applicant('Confirmed', '');
         $this->payConfirmationFee($user, $application);
         $this->actingAs($user);
@@ -140,23 +155,48 @@ class TuitionPaymentTest extends TestCase
         $firstCheckout = route('tuition-payment.checkout', 1, false);
         $this->post($fullCheckout)->assertRedirect('https://checkout.paystack.com/attempt-1');
         $payment = $application->tuitionPayments()->firstOrFail();
-        $this->assertSame(7098525, $initialized[$payment->reference]['amount']);
+        $this->assertSame(8073500, $initialized[$payment->reference]['amount']);
         $this->assertSame(73500, $payment->portal_charge);
+        $this->assertSame([
+            'name' => $payment->reference,
+            'type' => 'flat',
+            'currency' => 'NGN',
+            'bearer_type' => 'account',
+            'subaccounts' => [['subaccount' => 'ACCT_testCompany', 'share' => 73500]],
+        ], $initialized[$payment->reference]['split']);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.paystack.co/transaction/initialize'
+            && $request->hasHeader('Authorization', 'Bearer dedicated-tuition-test-key'));
         $this->post($firstCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
 
         $callback = route('tuition-payment.callback', ['reference' => $payment->reference], false);
         $verified[$payment->reference] = [
             'status' => 'success',
-            'amount' => 7128525,
-            'requested_amount' => 7098525,
-            'fees' => 10000,
+            'amount' => 8073500,
+            'fees' => 131103,
         ];
         $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->assertSame('pending', $payment->fresh()->status);
 
-        $verified[$payment->reference]['fees'] = 30000;
+        $verified[$payment->reference] = [
+            'status' => 'success',
+            'amount' => 8206600,
+            'fees' => 133100,
+            'split' => ['shares' => [
+                'integration' => 7999900,
+                'paystack' => 133100,
+                'subaccounts' => [['subaccount_code' => 'ACCT_otherCompany', 'amount' => 73500]],
+            ]],
+        ];
+        $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('error');
+        $this->assertSame('pending', $payment->fresh()->status);
+
+        $verified[$payment->reference]['split']['shares']['integration'] = 8000000;
+        $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('error');
+        $this->assertSame('pending', $payment->fresh()->status);
+
+        $verified[$payment->reference]['split']['shares']['subaccounts'][0]['subaccount_code'] = 'ACCT_testCompany';
         $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('success');
-        $this->assertSame(30000, $payment->fresh()->paystack_surcharge);
+        $this->assertSame(133100, $payment->fresh()->paystack_surcharge);
         $this->post($firstCheckout)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->assertCount(1, $initialized);
 
@@ -164,7 +204,7 @@ class TuitionPaymentTest extends TestCase
         $this->get($dashboard)->assertOk()->assertSee('School fees paid in full.')
             ->assertSee($receipt)->assertDontSee($firstCheckout)->assertDontSee($fullCheckout);
         $this->get(route('my-payment-history.index', ['type' => 'tuition'], false))->assertOk()
-            ->assertSee('School fees (full payment)')->assertSee('NGN 71,285.25');
+            ->assertSee('School fees (full payment)')->assertSee('NGN 82,066.00');
         $this->get($receipt)->assertDownload('receipt-' . $payment->reference . '.pdf');
     }
 
@@ -233,6 +273,29 @@ class TuitionPaymentTest extends TestCase
         $this->get($dashboard)->assertOk()->assertSee('School fees payments are temporarily unavailable.');
         $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->get($callback)->assertRedirect($dashboard)->assertSessionHas('error');
+
+        (require database_path('migrations/2026_12_14_000001_add_charges_to_tuition_payments_table.php'))->up();
+        $this->get($dashboard)->assertOk()->assertSee('School fees checkout is temporarily unavailable.');
+        $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
+        Http::assertNothingSent();
+    }
+
+    public function test_new_payments_require_customer_paid_fees_and_a_company_subaccount(): void
+    {
+        Http::fake();
+        [$user, $application] = $this->applicant('Confirmed');
+        $this->payConfirmationFee($user, $application);
+        $this->actingAs($user);
+        $dashboard = route('dashboard', [], false);
+        $checkout = route('tuition-payment.checkout', TuitionPayment::IN_FULL, false);
+
+        config(['paystack.tuition_pass_fees' => false]);
+        $this->get($dashboard)->assertOk()->assertSee('School fees checkout is temporarily unavailable.')->assertDontSee($checkout);
+        $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
+
+        config(['paystack.tuition_pass_fees' => true, 'paystack.tuition_company_subaccount' => null]);
+        $this->post($checkout)->assertRedirect($dashboard)->assertSessionHas('error');
+        $this->assertFalse($application->tuitionPayments()->exists());
         Http::assertNothingSent();
     }
 
@@ -313,7 +376,9 @@ class TuitionPaymentTest extends TestCase
                 'reference' => $reference,
                 'id' => $data['id'],
                 'status' => 'abandoned',
-                'amount' => $data['amount'],
+                'amount' => $data['amount'] + 30000,
+                'fees' => 30000,
+                'requested_amount' => $data['amount'],
                 'currency' => $data['currency'],
                 'customer' => ['email' => $data['email']],
             ], $verified[$reference] ?? [])]);

@@ -49,7 +49,7 @@
             @if (isset($tuitionPlan['checkout'][1]))
                 <p class="mb-2">If you pay in instalments, {{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amounts'][2]) }} will be due with the second payment.</p>
             @endif
-            <p class="small mb-2">Paystack shows any processing fee at checkout.</p>
+            <p class="small mb-2">Paystack shows its processing fee on the checkout page.</p>
             <div class="d-flex flex-wrap gap-2">
                 @foreach ($tuitionPlan['checkout'] as $option => $amount)
                     <form method="POST" action="{{ route('tuition-payment.checkout', $option) }}">
@@ -61,6 +61,8 @@
                     </form>
                 @endforeach
             </div>
+        @elseif (!$tuitionPlan['paid_in_full'] && !$tuitionPlan['checkout_configured'])
+            <p class="dashboard-application-note mb-0">School fees checkout is temporarily unavailable.</p>
         @endif
     @elseif ($tuitionPlan['amount'] === 0)
         <p class="dashboard-application-note mb-0">No school fees are due.</p>

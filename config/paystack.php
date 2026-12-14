@@ -41,4 +41,8 @@ return [
     'confirmation_fee' => 1000000,
     'administration_subaccount' => env('PAYSTACK_ADMIN_SUBACCOUNT'),
 
+    'tuition_company_subaccount' => env('PAYSTACK_TUITION_COMPANY_SUBACCOUNT'),
+    'tuition_pass_fees' => env('PAYSTACK_TUITION_PASS_FEES', false),
+    'tuition_secret_key' => env('PAYSTACK_TUITION_SECRET_KEY'),
+
 ];

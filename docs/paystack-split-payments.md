@@ -17,3 +17,18 @@ An absent or malformed subaccount code blocks checkout instead of collecting an 
 Before live rollout, make a test-mode application purchase and verify the amount, main-account share, subaccount share, and fee bearer in Paystack. Confirm the application is created after successful verification and the receipt displays the breakdown. Check failed/cancelled payments as well. Automated tests mock Paystack and do not validate actual settlement.
 
 Reference: https://paystack.com/docs/payments/split-payments/
+
+## School fees
+
+The school is the main payout account for the Paystack integration used by school fees. Verify the company's bank details on a subaccount under that integration. The full payment or first instalment sends ₦735 to the company as a fixed share. The second instalment has no company share.
+
+Confirm that Paystack's **Pass fees to customers** preference applies to the tuition checkout and its fixed split. Set the company subaccount code and enable tuition checkout once this is confirmed for the relevant test or live integration.
+
+```dotenv
+PAYSTACK_TUITION_COMPANY_SUBACCOUNT=ACCT_your_verified_company_code
+PAYSTACK_TUITION_PASS_FEES=true
+```
+
+Pass fees is a Paystack business preference. If tuition uses a different Paystack business, configure its secret key with `PAYSTACK_TUITION_SECRET_KEY`. The application and confirmation fee checkouts use the existing main credentials.
+
+Deploy and apply the tuition settlement migration before enabling checkout. Refresh Laravel's configuration cache with `php artisan config:cache` after setting the environment variables. Test the full payment and both instalments in Paystack test mode. Check that checkout adds the processing charge and the reported shares match the full tuition portion and the one-time ₦735 company charge. The automated tests mock the gateway. [Paystack's customer fee settings](https://support.paystack.com/en/articles/2130306) and [dynamic fixed splits](https://paystack.com/docs/v2/payments/split-payments/multi-split)

@@ -52,6 +52,9 @@ class TuitionPaymentController extends Controller
                 }
 
                 if (!isset($plan['checkout'][$instalment])) {
+                    if (empty($plan['checkout_configured'])) {
+                        return redirect()->route('dashboard')->with('error', 'School fees checkout is temporarily unavailable.');
+                    }
                     return redirect()->route('dashboard')->with('error', 'Choose an available school fees payment on your dashboard.');
                 }
 
@@ -110,7 +113,11 @@ class TuitionPaymentController extends Controller
                 return redirect()->route('dashboard')->with('status', 'Check your School Fees card for the latest payment status.');
             });
         } catch (ConnectionException | RequestException | UnexpectedValueException $exception) {
-            Log::warning('Tuition payment could not be verified.', ['payment_id' => $payment->id, 'exception' => get_class($exception)]);
+            Log::warning('Tuition payment could not be verified.', [
+                'payment_id' => $payment->id,
+                'exception' => get_class($exception),
+                'reason' => $exception instanceof UnexpectedValueException ? $exception->getMessage() : null,
+            ]);
 
             return redirect()->route('dashboard')->with('error', 'Payment verification is temporarily unavailable. Check the payment status before trying again.');
         }
