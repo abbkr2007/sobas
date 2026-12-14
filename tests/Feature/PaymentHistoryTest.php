@@ -346,6 +346,38 @@ class PaymentHistoryTest extends TestCase
             'X-Requested-With' => 'XMLHttpRequest',
         ])->assertOk()->assertJsonPath('total', 0);
     }
+
+    public function test_history_is_available_before_the_tuition_table_is_created(): void
+    {
+        Schema::drop('tuition_payments');
+        $applicant = User::create([
+            'mat_id' => 'MAT2600005', 'email' => 'applicant@example.com', 'user_type' => 'user',
+            'academic_session_id' => $this->activeSessionId,
+        ]);
+        $applicationId = DB::table('applications')->insertGetId([
+            'application_id' => $applicant->mat_id, 'email' => $applicant->email, 'status' => 'Admitted',
+            'academic_session_id' => $this->activeSessionId,
+        ]);
+        $payment = [
+            'user_id' => $applicant->id, 'amount' => 10000, 'currency' => 'NGN', 'status' => 'success',
+        ];
+        DB::table('payments')->insert($payment + ['reference' => 'APPLICATION-BEFORE-TUITION']);
+        DB::table('confirmation_fee_payments')->insert($payment + [
+            'application_id' => $applicationId, 'reference' => 'CONFIRMATION-BEFORE-TUITION',
+        ]);
+
+        foreach (['payment-history' => $this->adminUser(), 'my-payment-history' => $applicant] as $route => $user) {
+            $this->actingAs($user);
+            $this->get(route($route . '.index', [], false))->assertOk()
+                ->assertSee('APPLICATION-BEFORE-TUITION')
+                ->assertSee('CONFIRMATION-BEFORE-TUITION');
+            $this->getJson(route($route . '.index', ['type' => 'tuition'], false), [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])->assertOk()->assertJsonPath('total', 0);
+            $this->get(route($route . '.receipt', ['tuition', 1], false))->assertNotFound();
+        }
+    }
+
     private function adminUser(): User
     {
         $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
