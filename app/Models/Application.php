@@ -29,6 +29,16 @@ class Application extends Model
         return $this->belongsTo(AcademicSession::class);
     }
 
+    public function paidConfirmationFees()
+    {
+        return $this->hasMany(ConfirmationFeePayment::class)->where('status', 'success');
+    }
+
+    public function tuitionPayments()
+    {
+        return $this->hasMany(TuitionPayment::class);
+    }
+
     public function getProgrammeNameAttribute(): ?string
     {
         return self::programmeLabel($this->application_type);

@@ -51,12 +51,6 @@
         <x-portal-auth-field name="phone_number" label="Mobile number" type="tel" autocomplete="tel"
                              maxlength="20" placeholder="0800 000 0000" />
 
-        <dl class="portal-auth-breakdown" aria-label="Application payment">
-            <div><dt>Application fee</dt><dd>{{ \App\Services\ApplicantFees::formatNaira($fees['application_fee']) }}</dd></div>
-            <div><dt>Administration fee</dt><dd>{{ \App\Services\ApplicantFees::formatNaira($fees['administration_fee']) }}</dd></div>
-            <div class="portal-auth-breakdown__total"><dt>Total due now</dt><dd>{{ \App\Services\ApplicantFees::formatNaira($fees['application_fee'] + $fees['administration_fee']) }}</dd></div>
-        </dl>
-
         <p class="portal-auth-note">
             <x-portal-icon name="Info Square" size="17" />
             <span>After payment, we’ll email your matric number and password.</span>
@@ -66,13 +60,4 @@
             Continue to payment <x-portal-icon name="Arrow - Right" size="18" />
         </button>
     </form>
-
-    <details class="portal-auth-tuition">
-        <summary>View tuition fees by programme</summary>
-        <dl class="portal-auth-breakdown">
-            @foreach ($tuitionFees as $programme => $amount)
-                <div><dt>{{ $programme }}</dt><dd>{{ $amount === null ? 'To be announced' : \App\Services\ApplicantFees::formatNaira($amount) }}</dd></div>
-            @endforeach
-        </dl>
-    </details>
 </x-portal-auth-layout>

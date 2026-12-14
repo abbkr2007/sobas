@@ -172,7 +172,11 @@ class ApplicantController extends Controller
                 ->addColumn('confirmation_fee_status', function () use ($feeStatus) {
                     return self::FEE_STATUS_LABELS[$feeStatus];
                 })
-                ->addColumn('actions', function ($row) {
+                ->addColumn('actions', function ($row) use ($feeStatus) {
+                    if ($feeStatus !== 'paid') {
+                        return '';
+                    }
+
                     $actions = '<div class="table-actions">';
                     $actions .= '<button class="btn btn-primary btn-sm confirm-admission" data-id="' . $row->id . '" title="Confirm Admission"><i class="fas fa-check" style="font-size: 12px;"></i></button>';
                     $actions .= '</div>';
@@ -1129,17 +1133,21 @@ HTML;
     public function confirmAdmission(Request $request, $id)
     {
         try {
-            $application = $this->sessionApplications()->findOrFail($id);
-            
-            // Only allow confirming if status is "Admitted"
-            if ($application->status !== 'Admitted') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Only admitted applicants can be confirmed'
-                ], 400);
-            }
-            
-            DB::transaction(function () use ($application) {
+            return DB::transaction(function () use ($id) {
+                $application = $this->sessionApplications()->whereKey($id)->lockForUpdate()->firstOrFail();
+                if ($application->status !== 'Admitted') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Only admitted applicants can be confirmed',
+                    ], 400);
+                }
+                if (!$application->paidConfirmationFees()->exists()) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Verify the confirmation fee payment before confirming admission.',
+                    ], 422);
+                }
+
                 $application->status = 'Confirmed';
                 $application->save();
 
@@ -1147,14 +1155,13 @@ HTML;
                     ?: $application->application_id;
 
                 app(ConfirmedApplicantPhoto::class)->copy($application, $admissionNumber);
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Admission confirmed successfully',
+                    'status' => $application->status,
+                ]);
             });
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Admission confirmed successfully',
-                'status' => $application->status
-            ]);
-
         } catch (\Exception $e) {
             Log::error('Confirmation error: ' . $e->getMessage());
             return response()->json([

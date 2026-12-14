@@ -78,6 +78,7 @@ class PaymentHistoryTest extends TestCase
 
         $paymentMigration = require database_path('migrations/2026_09_26_000001_create_confirmation_fee_payments_table.php');
         $paymentMigration->up();
+        (require database_path('migrations/2026_12_13_000003_create_tuition_payments_table.php'))->up();
         $this->setUpSessionFixtures(2026);
     }
 
@@ -289,7 +290,7 @@ class PaymentHistoryTest extends TestCase
 
         $this->get(route('my-payment-history.index', [], false))
             ->assertOk()
-            ->assertSee('Your application and confirmation transactions')
+            ->assertSee('Your application, confirmation, and tuition transactions')
             ->assertDontSee('Academic session')
             ->assertSee(route('my-payment-history.index'))
             ->assertSee('OWN-APP-REF')

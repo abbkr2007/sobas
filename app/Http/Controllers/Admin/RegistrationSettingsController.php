@@ -64,7 +64,15 @@ class RegistrationSettingsController extends Controller
             'administration_fee_naira' => 'required|numeric|min:0.01|max:1000000',
             'confirmation_fee_naira' => 'required|numeric|min:0.01|max:1000000',
             'tuition_fees_naira' => 'sometimes|array:' . implode(',', config('programmes')),
-            'tuition_fees_naira.*' => ['nullable', 'numeric', 'min:0', 'max:' . ProgrammeTuitionFee::MAX_NAIRA, 'regex:/^\d+(?:\.\d{1,2})?$/D'],
+            'tuition_fees_naira.*' => [
+                'bail', 'nullable', 'numeric', 'min:0', 'max:' . ProgrammeTuitionFee::MAX_NAIRA,
+                'regex:/^\d+(?:\.\d{1,2})?$/D',
+                function ($attribute, $value, $fail) {
+                    if ($value > 0 && $value < ProgrammeTuitionFee::MIN_NAIRA_FOR_INSTALMENTS) {
+                        $fail('Enter 0 for free tuition or a minimum of ₦100 for two instalments.');
+                    }
+                },
+            ],
             'academic_session_id' => 'nullable|exists:academic_sessions,id',
             'viewing_academic_session_id' => 'nullable|exists:academic_sessions,id',
             'new_session_start_year' => 'nullable|integer|min:2000|max:2100|unique:academic_sessions,start_year',

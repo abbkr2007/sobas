@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Mail\UserRegisteredMail;
-use App\Models\ProgrammeTuitionFee;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
@@ -30,10 +29,7 @@ class RegisteredUserController extends Controller
             return view('auth.registration-closed', ['message' => $closedMessage]);
         }
 
-        return view('auth.register', [
-            'fees' => ApplicantFees::checkoutAmounts(),
-            'tuitionFees' => ProgrammeTuitionFee::schedule(),
-        ]);
+        return view('auth.register');
     }
 
     // Store user data temporarily before payment

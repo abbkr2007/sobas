@@ -191,7 +191,8 @@ class ConfirmationPaymentTest extends TestCase
         $unpaid = $this->getJson('/admissions?fee_status=unpaid', $headers)->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.confirmation_fee_status', 'Not Paid')
-            ->assertJsonPath('data.1.confirmation_fee_status', 'Not Paid');
+            ->assertJsonPath('data.1.confirmation_fee_status', 'Not Paid')
+            ->assertJsonPath('data.0.actions', '');
         $this->assertEqualsCanonicalizing(
             [$pending->application_id, $noPayment->application_id],
             array_column($unpaid->json('data'), 'application_id')
@@ -240,7 +241,7 @@ class ConfirmationPaymentTest extends TestCase
         $this->assertSame('Admitted', $application->fresh()->status);
     }
 
-    public function test_admin_can_confirm_an_admitted_applicant_through_the_admissions_action(): void
+    public function test_admin_can_confirm_an_admitted_applicant_once_the_fee_is_verified(): void
     {
         $application = $this->admittedApplication();
         $application->application_type = 'Matric Arts';
@@ -248,6 +249,18 @@ class ConfirmationPaymentTest extends TestCase
         $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
         $admin->id = 8;
         $this->actingAs($admin);
+
+        $this->postJson(route('admissions.confirm', $application->id, false))->assertUnprocessable();
+        $this->assertSame('Admitted', $application->fresh()->status);
+
+        ConfirmationFeePayment::create([
+            'application_id' => $application->id,
+            'user_id' => $this->applicantUser()->id,
+            'reference' => 'CONF-paid-before-admission',
+            'amount' => 1100000,
+            'currency' => 'NGN',
+            'status' => 'success',
+        ]);
 
         $this->postJson(route('admissions.confirm', $application->id, false))
             ->assertOk()

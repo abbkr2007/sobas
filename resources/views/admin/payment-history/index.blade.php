@@ -3,7 +3,7 @@
         <header class="payment-history-header">
             <div>
                 <h1 class="portal-page-title mb-0">Payment History</h1>
-                <p class="header-note">{{ $isAdmin ? 'Application and confirmation transactions' : 'Your application and confirmation transactions' }}</p>
+                <p class="header-note">{{ $isAdmin ? 'Application, confirmation, and tuition transactions' : 'Your application, confirmation, and tuition transactions' }}</p>
             </div>
             <div class="record-count"><strong id="history-total">{{ $payments->total() }}</strong><span>transactions</span></div>
         </header>
@@ -27,6 +27,7 @@
                     <option value="">All payment types</option>
                     <option value="application" {{ $type === 'application' ? 'selected' : '' }}>Application fee</option>
                     <option value="confirmation" {{ $type === 'confirmation' ? 'selected' : '' }}>Confirmation fee</option>
+                    <option value="tuition" {{ $type === 'tuition' ? 'selected' : '' }}>Tuition</option>
                 </select>
             </label>
             <label>

@@ -15,7 +15,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title }} | SOBAS Admissions</title>
     @include('partials.dashboard._head', ['themeColor' => '#ffffff'])
-    <link rel="stylesheet" href="{{ asset('css/dashboard-refresh.css?v=7') }}">
+    <link rel="stylesheet" href="{{ asset('css/dashboard-refresh.css?v=8') }}">
     @stack('head')
 </head>
 <body>

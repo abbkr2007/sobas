@@ -18,6 +18,7 @@ use App\Http\Controllers\SlipController;
 use App\Http\Controllers\Auth\BulkUserController;
 use App\Http\Controllers\ApplicantController;
 use App\Http\Controllers\ConfirmationPaymentController;
+use App\Http\Controllers\TuitionPaymentController;
 use App\Http\Controllers\StudentIdCardController;
 
 // Packages
@@ -114,6 +115,9 @@ Route::get('/clear', function () {
     });
 
     Route::post('/confirmation-payment/checkout', [ConfirmationPaymentController::class, 'checkout'])->name('confirmation-payment.checkout');
+    Route::post('/tuition-payment/{instalment}/checkout', [TuitionPaymentController::class, 'checkout'])
+        ->where('instalment', '[12]')->name('tuition-payment.checkout');
+    Route::get('/tuition-payment/callback', [TuitionPaymentController::class, 'callback'])->name('tuition-payment.callback');
     Route::get('/my-payment-history', [PaymentHistoryController::class, 'applicantIndex'])->name('my-payment-history.index');
     Route::get('/my-payment-history/{source}/{id}/receipt', [PaymentHistoryController::class, 'applicantReceipt'])->name('my-payment-history.receipt');
 

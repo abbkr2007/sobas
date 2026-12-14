@@ -46,6 +46,8 @@ class ProgrammeTuitionTest extends TestCase
 
         $this->postJson($update, $this->settingsPayload(['Matric Science' => '40000.501', 'Unlisted programme' => '10']))
             ->assertUnprocessable()->assertJsonValidationErrors(['tuition_fees_naira', 'tuition_fees_naira.Matric Science']);
+        $this->postJson($update, $this->settingsPayload(['Matric Science' => '99.99']))
+            ->assertUnprocessable()->assertJsonValidationErrors(['tuition_fees_naira.Matric Science']);
 
         $this->from($settings)->post($update, $this->settingsPayload(['Matric Science' => '']))
             ->assertRedirect($settings)->assertSessionHasNoErrors();
@@ -54,11 +56,12 @@ class ProgrammeTuitionTest extends TestCase
 
         $this->post(route('logout', [], false))->assertRedirect(route('login', [], false));
         $this->get(route('register', [], false))->assertOk()
-            ->assertSee('View tuition fees by programme')->assertSee('₦32,500.75')->assertSee('₦0.00')
-            ->assertSee('To be announced')->assertSee('₦13,500.50');
+            ->assertSee('Continue to payment')->assertDontSee('View tuition fees by programme')
+            ->assertDontSee('Application fee')->assertDontSee('Administration fee')->assertDontSee('Total due now')
+            ->assertDontSee('₦32,500.75')->assertDontSee('₦13,500.50');
     }
 
-    public function test_application_form_and_submitted_application_show_tuition_for_the_programme(): void
+    public function test_applicants_choose_and_submit_programmes_without_tuition_prices(): void
     {
         Mail::fake();
         DB::table('programme_tuition_fees')->insert(['programme' => 'JAMB Training Science', 'amount' => 7025025]);
@@ -71,8 +74,8 @@ class ProgrammeTuitionTest extends TestCase
         $submit = route('application.submit', [], false);
 
         $this->actingAs($applicant)->get(route('application.form', [], false))->assertRedirect($dashboard);
-        $this->get($dashboard)->assertOk()->assertSee('id="selectedTuitionFee"', false)
-            ->assertSee('value="JAMB Training Science" data-tuition="₦70,250.25"', false);
+        $this->get($dashboard)->assertOk()->assertSee('value="JAMB Training Science"', false)
+            ->assertDontSee('data-tuition', false)->assertDontSee('₦70,250.25');
         $this->postJson($submit, ['application_type' => 'Unknown programme'])->assertUnprocessable()
             ->assertJsonValidationErrors('application_type');
 
@@ -106,10 +109,10 @@ class ProgrammeTuitionTest extends TestCase
         }
 
         $application = Application::where('application_id', $applicant->mat_id)->firstOrFail();
-        $this->get($dashboard)->assertOk()->assertSee('Application submitted successfully')->assertSee('₦70,250.25');
+        $this->get($dashboard)->assertOk()->assertSee('Application submitted successfully')->assertDontSee('₦70,250.25');
 
         $application->update(['application_type' => 'jamb_training_science']);
-        $this->get($dashboard)->assertOk()->assertSee('JAMB Training Science')->assertSee('₦70,250.25');
+        $this->get($dashboard)->assertOk()->assertSee('JAMB Training Science')->assertDontSee('₦70,250.25');
     }
 
     private function settingsPayload(array $tuition): array

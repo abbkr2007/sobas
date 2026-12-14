@@ -379,15 +379,14 @@
                                                         <label class="form-label" for="applicationProgramme">Programme <span class="required">*</span></label>
                                                         <div class="input-wrapper">
                                                             <i class="fas fa-scroll input-icon"></i>
-                                                            <select name="application_type" id="applicationProgramme" class="form-control" required aria-describedby="selectedTuitionFee">
+                                                            <select name="application_type" id="applicationProgramme" class="form-control" required>
                                                                 <option value="">Select a programme</option>
-                                                                @foreach ($tuitionFees as $programme => $amount)
-                                                                    <option value="{{ $programme }}" data-tuition="{{ $amount === null ? 'To be announced' : \App\Services\ApplicantFees::formatNaira($amount) }}"
+                                                                @foreach (config('programmes') as $programme)
+                                                                    <option value="{{ $programme }}"
                                                                         {{ old('application_type') === $programme ? 'selected' : '' }}>{{ $programme }}</option>
                                                                 @endforeach
                                                             </select>
                                                         </div>
-                                                        <p class="form-text mb-0" aria-live="polite"><strong>Tuition fee</strong> <span id="selectedTuitionFee">Select a programme to see its tuition fee.</span></p>
                                                         @error('application_type')<div class="error-message">{{ $message }}</div>@enderror
                                                     </div>
                                                 </div>
@@ -865,12 +864,6 @@
                                                     </div>
                                                     <div class="col-12 col-md-6">
                                                         <div class="preview-item">
-                                                            <span class="preview-label">Tuition fee</span>
-                                                            <span class="preview-value" id="previewTuitionFee">--</span>
-                                                        </div>
-                                                    </div>
-                                                    <div class="col-12 col-md-6">
-                                                        <div class="preview-item">
                                                             <span class="preview-label">Full Name</span>
                                                             <span class="preview-value" id="previewFullName">--</span>
                                                         </div>
@@ -953,18 +946,6 @@
         <script>
          const stepStorageKey = 'applicationFormCurrentStep';
         const formDraftStorageKey = 'applicationFormDraftV1';
-        const programmeSelect = document.getElementById('applicationProgramme');
-        const tuitionFeeText = document.getElementById('selectedTuitionFee');
-
-        function selectedProgrammeTuition() {
-            return programmeSelect.selectedOptions[0]?.dataset.tuition;
-        }
-
-        function updateTuitionFee() {
-            tuitionFeeText.textContent = selectedProgrammeTuition() ?? 'Select a programme to see its tuition fee.';
-        }
-
-        programmeSelect.addEventListener('change', updateTuitionFee);
         let currentStep = 1;
         const totalSteps = 3;
 
@@ -1206,7 +1187,6 @@
             }
             if (previewApplicationType) {
                 previewApplicationType.textContent = getFieldValueByName('application_type');
-                document.getElementById('previewTuitionFee').textContent = selectedProgrammeTuition() ?? '--';
             }
             if (previewFullName) {
                 previewFullName.textContent = fullName || '--';
@@ -1957,7 +1937,6 @@ const lgas = {
             }
 
             restoreFormDraft();
-            updateTuitionFee();
             showStep(currentStep);
             renderApplicationPreview();
         </script>

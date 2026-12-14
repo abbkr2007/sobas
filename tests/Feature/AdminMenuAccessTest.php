@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AcademicSession;
 use App\Models\Application;
+use App\Models\ConfirmationFeePayment;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +142,14 @@ class AdminMenuAccessTest extends TestCase
         $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertNotFound();
         $this->assertNull($admitted->fresh()->confirmation_number);
 
+        ConfirmationFeePayment::create([
+            'application_id' => $admitted->id,
+            'user_id' => $applicant->id,
+            'reference' => 'CONF-id-card-test',
+            'amount' => 1100000,
+            'currency' => 'NGN',
+            'status' => 'success',
+        ]);
         $this->postJson(route('admissions.confirm', $admitted->id, false))->assertOk();
         $studentNumber = $admitted->fresh()->confirmation_number;
         $this->assertNotEmpty($studentNumber);

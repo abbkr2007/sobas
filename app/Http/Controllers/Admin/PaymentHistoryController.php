@@ -25,7 +25,7 @@ class PaymentHistoryController extends Controller
 
     private function historyView(Request $request, ?int $userId, bool $isAdmin)
     {
-        $type = in_array($request->input('type'), ['application', 'confirmation'], true)
+        $type = in_array($request->input('type'), ['application', 'confirmation', 'tuition'], true)
             ? $request->input('type')
             : null;
         $status = in_array($request->input('status'), ['success', 'pending', 'failed'], true)
@@ -43,21 +43,17 @@ class PaymentHistoryController extends Controller
             $applicationPayments->where('users.academic_session_id', $sessionId);
         }
 
-        $confirmationPayments = DB::table('confirmation_fee_payments')
-            ->leftJoin('users', 'users.id', '=', 'confirmation_fee_payments.user_id')
-            ->leftJoin('applications', 'applications.id', '=', 'confirmation_fee_payments.application_id')
+        $confirmationPayments = $this->applicantPaymentQuery('confirmation_fee_payments', $userId, $sessionId)
             ->selectRaw("confirmation_fee_payments.id as payment_id, 'confirmation' as source, 'Confirmation fee' as payment_type, users.first_name, users.last_name, users.mat_id as matric_number, applications.email, confirmation_fee_payments.reference, confirmation_fee_payments.transaction_id, confirmation_fee_payments.amount, confirmation_fee_payments.currency, confirmation_fee_payments.status, confirmation_fee_payments.created_at");
-        if ($userId !== null) {
-            $confirmationPayments->where('confirmation_fee_payments.user_id', $userId);
-        } elseif ($sessionId !== null) {
-            $confirmationPayments->whereRaw(
-                'COALESCE(applications.academic_session_id, users.academic_session_id) = ?',
-                [$sessionId]
-            );
-        }
+        $tuitionPayments = $this->applicantPaymentQuery('tuition_payments', $userId, $sessionId)
+            ->selectRaw("tuition_payments.id as payment_id, 'tuition' as source,
+                CASE tuition_payments.instalment WHEN 1 THEN 'Tuition instalment 1' ELSE 'Tuition instalment 2' END as payment_type,
+                users.first_name, users.last_name, users.mat_id as matric_number, tuition_payments.email,
+                tuition_payments.reference, tuition_payments.transaction_id, tuition_payments.amount,
+                tuition_payments.currency, tuition_payments.status, tuition_payments.created_at");
 
         $historyQuery = DB::query()->fromSub(
-            $applicationPayments->unionAll($confirmationPayments),
+            $applicationPayments->unionAll($confirmationPayments)->unionAll($tuitionPayments),
             'payment_history'
         );
 
@@ -124,22 +120,17 @@ class PaymentHistoryController extends Controller
                 })
                 ->first();
             $paymentType = 'Application fee';
-        } elseif ($source === 'confirmation') {
-            $payment = DB::table('confirmation_fee_payments')
-                ->leftJoin('users', 'users.id', '=', 'confirmation_fee_payments.user_id')
-                ->leftJoin('applications', 'applications.id', '=', 'confirmation_fee_payments.application_id')
-                ->where('confirmation_fee_payments.id', $id)
-                ->where('confirmation_fee_payments.status', 'success')
-                ->selectRaw("confirmation_fee_payments.*, users.first_name, users.last_name, users.mat_id as matric_number, applications.email")
-                ->when($userId !== null, function ($query) use ($userId) {
-                    $query->where('confirmation_fee_payments.user_id', $userId);
-                })
-                ->when($userId === null, function ($query) {
-                    $session = app(AcademicSessionService::class)->viewing();
-                    $query->whereRaw('COALESCE(applications.academic_session_id, users.academic_session_id) = ?', [$session ? $session->id : 0]);
-                })
+        } elseif (in_array($source, ['confirmation', 'tuition'], true)) {
+            $table = $source === 'tuition' ? 'tuition_payments' : 'confirmation_fee_payments';
+            $session = $userId === null ? app(AcademicSessionService::class)->viewing() : null;
+            $sessionId = $userId === null ? ($session ? $session->id : 0) : null;
+            $email = $source === 'tuition' ? 'tuition_payments.email' : 'applications.email';
+            $payment = $this->applicantPaymentQuery($table, $userId, $sessionId)
+                ->where($table . '.id', $id)
+                ->where($table . '.status', 'success')
+                ->selectRaw("$table.*, users.first_name, users.last_name, users.mat_id as matric_number, $email")
                 ->first();
-            $paymentType = 'Confirmation fee';
+            $paymentType = $source === 'tuition' ? 'Tuition instalment ' . ($payment->instalment ?? '') : 'Confirmation fee';
         } else {
             abort(404);
         }
@@ -159,5 +150,20 @@ class PaymentHistoryController extends Controller
     private function authorizeApplicant(): void
     {
         abort_unless(auth()->check() && auth()->user()->user_type === 'user', 403);
+    }
+
+    private function applicantPaymentQuery(string $table, ?int $userId, ?int $sessionId)
+    {
+        $query = DB::table($table)
+            ->leftJoin('users', 'users.id', '=', $table . '.user_id')
+            ->leftJoin('applications', 'applications.id', '=', $table . '.application_id');
+
+        if ($userId !== null) {
+            $query->where($table . '.user_id', $userId);
+        } elseif ($sessionId !== null) {
+            $query->whereRaw('COALESCE(applications.academic_session_id, users.academic_session_id) = ?', [$sessionId]);
+        }
+
+        return $query;
     }
 }

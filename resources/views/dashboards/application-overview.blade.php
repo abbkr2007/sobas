@@ -1,6 +1,5 @@
 @php
     $programme = $application->programme_name;
-    $tuitionFee = $tuitionFees->get($programme);
     $admitted = $application->status === 'Admitted';
     $confirmed = $application->status === 'Confirmed';
     $feePaid = $confirmationFeePaidAmount !== null;
@@ -20,6 +19,9 @@
                 <p>The admissions office will announce screening details when available.</p>
             @elseif ($confirmed)
                 <h2 id="application-status-title">Admission confirmed</h2>
+                @unless ($feePaid)
+                    <p>Contact the admissions office to verify your confirmation fee and unlock tuition payments.</p>
+                @endunless
             @else
                 <h2 id="application-status-title">Application submitted</h2>
             @endif
@@ -34,10 +36,6 @@
         <div>
             <dt>Programme</dt>
             <dd>{{ $programme ?? 'Unavailable' }}</dd>
-        </div>
-        <div>
-            <dt>Tuition fee</dt>
-            <dd>{{ $tuitionFee === null ? 'To be announced' : \App\Services\ApplicantFees::formatNaira($tuitionFee) }}</dd>
         </div>
         <div>
             <dt>Application status</dt>
@@ -90,4 +88,8 @@
             @endif
         </div>
     </section>
+@endif
+
+@if ($tuitionPlan)
+    @include('dashboards.tuition-payment')
 @endif

@@ -176,7 +176,7 @@
                     </div>
                     <fieldset class="tuition-settings mt-4 pt-4" aria-describedby="tuition-settings-help">
                         <legend class="panel-title mb-1">Programme tuition fees (NGN)</legend>
-                        <p class="panel-text" id="tuition-settings-help">Applicants see these amounts when choosing a programme. Leave an amount blank to show “To be announced”.</p>
+                        <p class="panel-text" id="tuition-settings-help">Students see their programme’s tuition after their confirmation fee is verified and you confirm their admission. They pay in two instalments. Enter 0 for free tuition or leave the amount blank until it is set.</p>
                         @error('tuition_fees_naira')<p class="text-danger small" role="alert">{{ $message }}</p>@enderror
                         <div class="row g-3">
                             @foreach ($tuitionFees as $programme => $amount)

@@ -8,8 +8,14 @@ use Illuminate\Support\Collection;
 class ProgrammeTuitionFee extends Model
 {
     public const MAX_NAIRA = 1000000;
+    public const MIN_NAIRA_FOR_INSTALMENTS = 100;
 
     protected $casts = ['amount' => 'integer'];
+
+    public static function amountFor(?string $programme): ?int
+    {
+        return self::where('programme', $programme)->value('amount');
+    }
 
     /** The configured programmes and their tuition amounts in kobo. */
     public static function schedule(): Collection

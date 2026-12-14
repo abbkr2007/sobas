@@ -6,6 +6,7 @@
                             <th scope="col">S/N</th><th>Date</th>
                             <th>Applicant</th>
                             <th>Matric number</th>
+                            <th>Payment</th>
                             <th>Reference</th>
                             <th class="text-end">Amount</th>
                             <th class="text-end">Receipt</th>
@@ -20,6 +21,7 @@
                                     <div class="applicant-email">{{ $payment->email ?: '—' }}</div>
                                 </td>
                                 <td>{{ $payment->matric_number ?: '—' }}</td>
+                                <td>{{ $payment->payment_type }}</td>
                                 <td class="reference-cell">{{ $payment->reference }}</td>
                                 <td class="text-end amount-cell">{{ $payment->currency }} {{ number_format(((int) $payment->amount) / 100, 2) }}</td>
                                 <td class="text-end">
@@ -33,7 +35,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="empty-state">No payments match these filters.</td></tr>
+                            <tr><td colspan="8" class="empty-state">No payments match these filters.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
