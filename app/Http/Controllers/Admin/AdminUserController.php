@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\AdminUser;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
@@ -33,16 +35,7 @@ class AdminUserController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'first_name' => ['required', 'string', 'max:255'],
-            'last_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:admin_users,email', 'unique:users,email'],
-            'password' => ['bail', 'required', 'string', 'min:8', 'confirmed', function ($attribute, $value, $fail) {
-                if (strlen($value) > 72 || strpos($value, "\0") !== false) {
-                    $fail('Use a password up to 72 bytes with no null characters.');
-                }
-            }],
-        ] + $this->menuRules());
+        $data = $request->validate($this->accountRules() + $this->menuRules());
 
         $menus = $data['menus'] ?? [];
         try {
@@ -83,23 +76,85 @@ class AdminUserController extends Controller
 
     public function update(Request $request, $id)
     {
-        $data = $request->validate($this->menuRules());
-
         try {
-            DB::transaction(function () use ($id, $data) {
+            DB::transaction(function () use ($request, $id) {
                 $admin = AdminUser::where('user_type', AdminUser::STAFF_ADMIN_TYPE)->lockForUpdate()->findOrFail($id);
+                $data = $request->validate($this->accountRules($admin) + $this->menuRules());
+                $emailChanged = isset($data['email']) && $data['email'] !== $admin->email;
+
+                if ($emailChanged || isset($data['password'])) {
+                    Password::broker('admins')->deleteToken($admin);
+                    $admin->setRememberToken(null);
+                }
+
+                if ($emailChanged) {
+                    $admin->email_verified_at = null;
+                }
+                if (isset($data['password'])) {
+                    $admin->password = Hash::make($data['password']);
+                }
+
+                $admin->fill(Arr::only($data, ['first_name', 'last_name', 'email']))->save();
                 $this->syncMenus($admin, $data['menus'] ?? []);
             }, 3);
         } catch (QueryException $exception) {
             report($exception);
 
-            return back()->withInput($request->only('menus'))
-                ->with('error', 'The database could not save the menu access. Please try again.');
+            return back()->withInput($request->only(['first_name', 'last_name', 'email', 'menus']))
+                ->with('error', 'The database could not save the admin account. Please try again.');
         }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return redirect()->route('admin-users.index')->with('success', 'Menu access updated.');
+        return redirect()->route('admin-users.index')->with('success', 'Admin account updated.');
+    }
+
+    public function destroy($id)
+    {
+        try {
+            DB::transaction(function () use ($id) {
+                $admin = AdminUser::where('user_type', AdminUser::STAFF_ADMIN_TYPE)->lockForUpdate()->findOrFail($id);
+                Password::broker('admins')->deleteToken($admin);
+                $admin->delete();
+            }, 3);
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return redirect()->route('admin-users.index')
+                ->with('error', 'The database could not delete the admin account. Please try again.');
+        }
+
+        return redirect()->route('admin-users.index')->with('success', 'Admin account deleted.');
+    }
+
+    private function accountRules(?AdminUser $admin = null): array
+    {
+        $required = $admin ? ['sometimes', 'required'] : ['required'];
+        $adminEmail = Rule::unique('admin_users', 'email');
+        $applicantEmail = Rule::unique('users', 'email');
+
+        if ($admin) {
+            $adminEmail->ignore($admin);
+            // A migrated staff account can still have an archived record in users.
+            $applicantEmail->where(function ($query) use ($admin) {
+                $query->where('id', '<>', $admin->id)
+                    ->orWhere('user_type', '<>', AdminUser::STAFF_ADMIN_TYPE)
+                    ->orWhereNull('user_type');
+            });
+        }
+
+        $passwordRules = $admin ? ['nullable', 'required_with:password_confirmation'] : ['required'];
+
+        return [
+            'first_name' => [...$required, 'string', 'max:255'],
+            'last_name' => [...$required, 'string', 'max:255'],
+            'email' => ['bail', ...$required, 'string', 'email', 'max:255', $adminEmail, $applicantEmail],
+            'password' => ['bail', ...$passwordRules, 'string', 'min:8', 'confirmed', function ($attribute, $value, $fail) {
+                if (strlen($value) > 72 || strpos($value, "\0") !== false) {
+                    $fail('Use a password up to 72 bytes with no null characters.');
+                }
+            }],
+        ];
     }
 
     private function menuRules(): array

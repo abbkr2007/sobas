@@ -141,7 +141,7 @@ Route::get('/clear', function () {
         ->middleware('admin.access:admin.settings')->name('academic-sessions.create');
 
     Route::middleware('admin.access')->group(function () {
-        Route::resource('admin-users', AdminUserController::class)->only(['index', 'create', 'store', 'edit', 'update']);
+        Route::resource('admin-users', AdminUserController::class)->except('show');
         Route::get('/role-permission', [RolePermission::class, 'index'])->name('role.permission.list');
         Route::resource('permission', PermissionController::class);
         Route::resource('role', RoleController::class);

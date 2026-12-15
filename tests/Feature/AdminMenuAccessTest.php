@@ -8,8 +8,10 @@ use App\Models\Application;
 use App\Models\ConfirmationFeePayment;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -43,7 +45,10 @@ class AdminMenuAccessTest extends TestCase
         $staff = $this->createStaff(['admin.admissions']);
         $this->assertTrue(Hash::check('staff-password', $staff->password));
         $this->assertDatabaseMissing('users', ['email' => $staff->email]);
-        $this->get('/admin-users')->assertOk()->assertSee($staff->email)->assertSee('Edit access');
+        $this->get('/admin-users')->assertOk()->assertSee($staff->email)
+            ->assertSee('href="' . route('admin-users.edit', $staff) . '"', false)
+            ->assertSee('action="' . route('admin-users.destroy', $staff) . '"', false)
+            ->assertDontSee('action="' . route('admin-users.destroy', $this->fullAdmin) . '"', false);
 
         $this->post('/logout')->assertRedirect('/login');
         $this->post('/login', ['login' => $staff->email, 'password' => 'staff-password'])->assertRedirect('/dashboard');
@@ -74,7 +79,7 @@ class AdminMenuAccessTest extends TestCase
     {
         $this->actingAs($this->fullAdmin, 'admin');
         $staff = $this->createStaff(['admin.admissions']);
-        $this->get('/admin-users/' . $staff->id . '/edit')->assertOk()->assertSee('Edit admin access');
+        $this->get('/admin-users/' . $staff->id . '/edit')->assertOk()->assertSee('Edit admin account');
         $this->patchJson('/admin-users/' . $staff->id, ['menus' => ['admin-users']])
             ->assertUnprocessable()->assertJsonValidationErrors('menus.0');
         $this->patchJson('/admin-users/' . $this->fullAdmin->id, ['menus' => []])->assertNotFound();
@@ -88,6 +93,94 @@ class AdminMenuAccessTest extends TestCase
         $this->actingAs($this->fullAdmin, 'admin')->patch('/admin-users/' . $staff->id, [])->assertRedirect('/admin-users');
         $this->actingAs($staff->fresh(), 'admin')->get('/applicants')->assertForbidden();
         $this->get('/dashboard')->assertOk()->assertSee('Dashboard access.');
+    }
+
+    public function test_full_admin_can_edit_a_migrated_staff_account_and_optionally_change_its_password(): void
+    {
+        $legacyStaff = User::factory()->create([
+            'id' => $this->fullAdmin->id + 1,
+            'user_type' => AdminUser::STAFF_ADMIN_TYPE,
+        ]);
+        $staff = AdminUser::factory()->create([
+            'id' => $legacyStaff->id,
+            'user_type' => AdminUser::STAFF_ADMIN_TYPE,
+            'email' => $legacyStaff->email,
+            'password' => $legacyStaff->password,
+            'login_name' => $legacyStaff->mat_id,
+            'remember_token' => 'staff-remember-token',
+        ]);
+        Password::broker('admins')->createToken($staff);
+        $url = route('admin-users.update', $staff, false);
+
+        $this->actingAs($this->fullAdmin, 'admin')->get(route('admin-users.edit', $staff, false))
+            ->assertOk()->assertSee('value="' . $staff->email . '"', false)->assertSee('New password (optional)');
+        $this->patch($url, ['first_name' => 'Updated', 'last_name' => 'Staff', 'email' => $staff->email, 'password' => ''])
+            ->assertRedirect('/admin-users')->assertSessionHasNoErrors();
+        $this->assertSame('Updated Staff', $staff->fresh()->full_name);
+        $this->assertSame($staff->password, $staff->fresh()->password);
+        $this->assertSame($staff->remember_token, $staff->fresh()->remember_token);
+
+        $this->patchJson($url, ['password' => 'different-password'])
+            ->assertUnprocessable()->assertJsonValidationErrors('password');
+        $this->patchJson($url, ['email' => $this->fullAdmin->email])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->patch($url, [
+            'email' => 'updated-staff@example.test',
+            'password' => 'different-password',
+            'password_confirmation' => 'different-password',
+            'menus' => ['admin.admissions'],
+        ])->assertRedirect('/admin-users')->assertSessionHasNoErrors();
+
+        $updated = $staff->fresh();
+        $this->assertSame('updated-staff@example.test', $updated->email);
+        $this->assertTrue(Hash::check('different-password', $updated->password));
+        $this->assertNull($updated->email_verified_at);
+        $this->assertNull($updated->remember_token);
+        $this->assertSame($legacyStaff->mat_id, $updated->login_name);
+        $this->assertTrue($updated->canAccessAdminMenu('admin.admissions'));
+        $this->assertSame($legacyStaff->email, $legacyStaff->fresh()->email);
+        $this->assertDatabaseMissing('admin_password_resets', ['email' => $legacyStaff->email]);
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/login', ['login' => $updated->email, 'password' => 'different-password'])->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($updated, 'admin');
+    }
+
+    public function test_only_full_admins_can_delete_staff_accounts_and_applicant_records_are_preserved(): void
+    {
+        $this->actingAs($this->fullAdmin, 'admin');
+        $staff = $this->createStaff(['admin.admissions']);
+        $applicant = User::factory()->create(['id' => $staff->id]);
+        $role = Role::findOrCreate('test-role', 'web');
+        $staff->assignRole($role);
+        $applicant->assignRole($role);
+        $applicant->givePermissionTo(Permission::findByName('admin.admissions', 'web'));
+        Password::broker('admins')->createToken($staff);
+        Password::broker('users')->createToken($applicant);
+        $url = route('admin-users.destroy', $staff, false);
+
+        $this->patchJson($url, ['email' => $applicant->email])->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->deleteJson(route('admin-users.destroy', $this->fullAdmin, false))->assertNotFound();
+        $this->actingAs($staff, 'admin')->deleteJson($url)->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($applicant, 'web')->deleteJson($url)->assertForbidden();
+        $this->actingAs($this->fullAdmin, 'admin')->delete($url)
+            ->assertRedirect('/admin-users')->assertSessionHas('success', 'Admin account deleted.');
+
+        $this->assertDatabaseMissing('admin_users', ['id' => $staff->id]);
+        $this->assertDatabaseHas('admin_users', ['id' => $this->fullAdmin->id]);
+        $this->assertDatabaseHas('users', ['id' => $applicant->id, 'email' => $applicant->email]);
+        $this->assertDatabaseMissing('model_has_roles', ['model_id' => $staff->id, 'model_type' => AdminUser::class]);
+        $this->assertDatabaseMissing('model_has_permissions', ['model_id' => $staff->id, 'model_type' => AdminUser::class]);
+        $this->assertTrue($applicant->fresh()->hasRole($role));
+        $this->assertDatabaseHas('model_has_permissions', ['model_id' => $applicant->id, 'model_type' => User::class]);
+        $this->assertDatabaseMissing('admin_password_resets', ['email' => $staff->email]);
+        $this->assertDatabaseHas('password_resets', ['email' => $applicant->email]);
+
+        $this->post('/logout')->assertRedirect('/login');
+        $this->post('/login', ['login' => $staff->email, 'password' => 'staff-password'])->assertSessionHasErrors('login');
+        $this->app['auth']->forgetGuards();
+        $this->withSession([Auth::guard('admin')->getName() => $staff->id])->get('/dashboard')->assertRedirect('/login');
     }
 
     public function test_new_staff_can_have_dashboard_access_only(): void

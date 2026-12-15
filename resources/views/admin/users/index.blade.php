@@ -23,10 +23,19 @@
                                 <td>{{ $admin->email }}</td>
                                 <td>{{ $admin->isFullAdmin() ? 'Full access' : (implode(', ', $admin->adminMenus()) ?: 'Dashboard only') }}</td>
                                 <td class="text-end text-nowrap">
-                                    @unless($admin->isFullAdmin())
-                                        <a href="{{ route('admin-users.edit', $admin) }}" class="btn btn-sm btn-outline-success"
-                                           aria-label="Edit access for {{ $admin->full_name }}">Edit access</a>
-                                    @endunless
+                                    @if($admin->user_type === \App\Models\AdminUser::STAFF_ADMIN_TYPE)
+                                        <div class="d-inline-flex gap-2">
+                                            <a href="{{ route('admin-users.edit', $admin) }}" class="btn btn-sm btn-outline-success"
+                                               aria-label="Edit {{ $admin->full_name }}">Edit</a>
+                                            <form method="POST" action="{{ route('admin-users.destroy', $admin) }}"
+                                                  onsubmit="return window.confirm('Delete this staff admin account?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        aria-label="Delete {{ $admin->full_name }}">Delete</button>
+                                            </form>
+                                        </div>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
