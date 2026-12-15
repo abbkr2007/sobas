@@ -22,10 +22,12 @@ class ConfirmationNumber
 
             $programme = strtolower(trim(str_replace('_', ' ', $record->application_type)));
             if ($programme === 'matric science') {
-                $code = '10';
-                $width = 4;
+                $sequenceCode = '10';
+                $numberCode = '';
+                $width = 5;
             } elseif ($programme === 'remedial' || strpos($programme, 'remedial ') === 0) {
-                $code = '26';
+                $sequenceCode = '26';
+                $numberCode = '26';
                 $width = 3;
             } else {
                 // Other programmes retain their current letter numbering.
@@ -36,14 +38,17 @@ class ConfirmationNumber
                 ? $record->academicSession()->value('start_year')
                 : now()->year;
             DB::table('confirmation_sequences')->insertOrIgnore([
-                'year' => $year, 'programme_code' => $code, 'last_serial' => 0,
+                'year' => $year, 'programme_code' => $sequenceCode, 'last_serial' => 0,
             ]);
-            $sequence = DB::table('confirmation_sequences')
-                ->where('year', $year)->where('programme_code', $code);
-            $serial = $sequence->lockForUpdate()->first()->last_serial + 1;
-            $sequence->update(['last_serial' => $serial]);
 
-            $number = substr((string) $year, -2) . $code . str_pad($serial, $width, '0', STR_PAD_LEFT);
+            do {
+                $sequence = DB::table('confirmation_sequences')
+                    ->where('year', $year)->where('programme_code', $sequenceCode);
+                $serial = $sequence->lockForUpdate()->value('last_serial') + 1;
+                $sequence->update(['last_serial' => $serial]);
+                $number = substr((string) $year, -2) . $numberCode . str_pad($serial, $width, '0', STR_PAD_LEFT);
+            } while (Application::where('confirmation_number', $number)->exists());
+
             $record->confirmation_number = $number;
             $record->save();
 

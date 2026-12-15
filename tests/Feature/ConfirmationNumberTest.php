@@ -50,17 +50,26 @@ class ConfirmationNumberTest extends TestCase
     {
         $numbers = new ConfirmationNumber;
         $science = $this->applicant('Matric Science');
-        $this->assertSame('26100001', $numbers->forApplication($science));
-        $this->assertSame('26100002', $numbers->forApplication($this->applicant('matric_science')));
+        $this->assertSame('2600001', $numbers->forApplication($science));
+        $this->assertSame('2600002', $numbers->forApplication($this->applicant('matric_science')));
         $this->assertSame('2626001', $numbers->forApplication($this->applicant('Remedial Science')));
         $this->assertSame('2626002', $numbers->forApplication($this->applicant('Remedial Arts')));
-        $this->assertSame('26100001', $numbers->forApplication($science));
+        $this->assertSame('2600001', $numbers->forApplication($science));
         $this->assertSame('MAT2500123', $science->fresh()->application_id);
 
         Carbon::setTestNow(Carbon::parse('2027-01-01'));
-        $this->assertSame('27100001', $numbers->forApplication($this->applicant('Matric Science')));
+        $this->assertSame('2700001', $numbers->forApplication($this->applicant('Matric Science')));
         $this->assertSame('2726001', $numbers->forApplication($this->applicant('Remedial Science')));
-        $this->assertSame('26100001', $numbers->forApplication($science));
+        $this->assertSame('2600001', $numbers->forApplication($science));
+    }
+
+    public function test_science_number_skips_a_number_already_used_by_another_programme(): void
+    {
+        $existing = $this->applicant('Matric Arts');
+        $existing->confirmation_number = '2600001';
+        $existing->save();
+
+        $this->assertSame('2600002', (new ConfirmationNumber)->forApplication($this->applicant('Matric Science')));
     }
 
     public function test_only_confirmation_letter_uses_new_number(): void
@@ -70,14 +79,14 @@ class ConfirmationNumberTest extends TestCase
         $confirmation = new \ReflectionMethod($controller, 'generateConfirmationLetterPDF');
         $confirmation->setAccessible(true);
         $html = $confirmation->invoke($controller, $applicant, 'Test Student')->getContent();
-        $this->assertSame(2, substr_count($html, '26100001'));
+        $this->assertSame(2, substr_count($html, '2600001'));
         $this->assertStringNotContainsString('MAT2500123', $html);
 
         $admission = new \ReflectionMethod($controller, 'generateAdmissionLetterPDF');
         $admission->setAccessible(true);
         $html = $admission->invoke($controller, $applicant, 'Test Student')->getContent();
         $this->assertStringContainsString('MAT2500123', $html);
-        $this->assertStringNotContainsString('26100001', $html);
+        $this->assertStringNotContainsString('2600001', $html);
     }
 
     public function test_unconfirmed_applicants_cannot_consume_a_serial(): void
