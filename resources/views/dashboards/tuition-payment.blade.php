@@ -1,7 +1,10 @@
 @php
     $paid = $tuitionPlan['paid'];
+    $pending = $tuitionPlan['pending'];
+    $checkout = $tuitionPlan['checkout'];
+    $fullPayment = \App\Models\TuitionPayment::IN_FULL;
     $checkoutLabels = [
-        \App\Models\TuitionPayment::IN_FULL => 'Pay in full',
+        $fullPayment => 'Pay in full',
         1 => 'Pay instalment 1',
         2 => 'Pay instalment 2',
     ];
@@ -17,16 +20,22 @@
         <p class="portal-message mt-3" role="status">{{ session('status') }}</p>
     @endif
 
-    @if ($tuitionPlan['amounts'])
+    @if ($tuitionPlan['amount'] > 0)
         <dl class="dashboard-application-details">
             <div>
                 <dt>Tuition amount</dt>
                 <dd>{{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amount']) }}</dd>
             </div>
-            @if ($tuitionPlan['portal_charge'] > 0)
+            @if (!$pending && isset($checkout[$fullPayment]))
                 <div>
-                    <dt>Portal charge per payment</dt>
-                    <dd>{{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['portal_charge']) }}</dd>
+                    <dt>Full payment charge</dt>
+                    <dd>{{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['charges'][$fullPayment]) }}</dd>
+                </div>
+            @endif
+            @if (!$pending && (isset($checkout[1]) || isset($checkout[2])))
+                <div>
+                    <dt>Charge per instalment</dt>
+                    <dd>{{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['charges'][1]) }}</dd>
                 </div>
             @endif
         </dl>
@@ -45,23 +54,25 @@
             </div>
         @endif
 
-        @if ($tuitionPlan['checkout'])
-            @if (isset($tuitionPlan['checkout'][1]))
-                <p class="mb-2">If you pay in instalments, {{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amounts'][2]) }} will be due with the second payment, including its portal charge.</p>
+        @if ($checkout)
+            @if (!$pending && isset($checkout[1]))
+                <p class="mb-2">The second instalment will be {{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amounts'][2]) }}, including its charge.</p>
             @endif
-            <p class="small mb-2">Paystack adds its processing fee to the amount due at checkout.</p>
+            @if ($pending && !$pending->fees_included && $pending->company_subaccount !== null)
+                <p class="small mb-2">Paystack shows the processing fee for this pending payment at checkout.</p>
+            @endif
             <div class="d-flex flex-wrap gap-2">
-                @foreach ($tuitionPlan['checkout'] as $option => $amount)
+                @foreach ($checkout as $option => $amount)
                     <form method="POST" action="{{ route('tuition-payment.checkout', $option) }}">
                         @csrf
                         <button class="portal-button {{ $loop->first ? 'portal-button--primary' : 'portal-button--secondary' }}" type="submit">
-                            {{ $tuitionPlan['pending'] ? 'Check or resume payment' : $checkoutLabels[$option] }}
+                            {{ $pending ? 'Check or resume payment' : $checkoutLabels[$option] }}
                             <span>{{ \App\Services\ApplicantFees::formatNaira($amount) }}</span>
                         </button>
                     </form>
                 @endforeach
             </div>
-        @elseif (!$tuitionPlan['paid_in_full'] && !$tuitionPlan['checkout_configured'])
+        @elseif (!$tuitionPlan['paid_in_full'])
             <p class="dashboard-application-note mb-0">School fees checkout is temporarily unavailable.</p>
         @endif
     @elseif ($tuitionPlan['amount'] === 0)

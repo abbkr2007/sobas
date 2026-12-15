@@ -21,7 +21,7 @@ class ConfirmationPaymentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['app.url' => 'http://localhost']);
+        config(['app.url' => 'http://localhost', 'paystack.administration_subaccount' => 'ACCT_testCompany']);
         URL::forceRootUrl('http://localhost');
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
@@ -100,7 +100,7 @@ class ConfirmationPaymentTest extends TestCase
         $this->assertSame('Admitted', $application->fresh()->status);
     }
 
-    public function test_admitted_applicant_checkout_uses_the_configured_confirmation_fee(): void
+    public function test_admitted_applicant_checkout_splits_the_configured_confirmation_fee(): void
     {
         $application = $this->admittedApplication();
         Setting::setSetting('confirmation_fee', 1250000, 'integer');
@@ -112,7 +112,10 @@ class ConfirmationPaymentTest extends TestCase
                 && $payload['amount'] === 1375020
                 && $payload['currency'] === 'NGN'
                 && strpos($payload['reference'], 'CONF-') === 0
-                && $payload['callback_url'] === route('confirmation-payment.callback');
+                && $payload['callback_url'] === route('confirmation-payment.callback')
+                && $payload['subaccount'] === 'ACCT_testCompany'
+                && $payload['transaction_charge'] === 1250000
+                && $payload['bearer'] === 'subaccount';
         }))->andReturnSelf();
         Paystack::shouldReceive('redirectNow')->once()->andReturn(redirect('https://checkout.paystack.com/confirmation'));
 
@@ -146,6 +149,18 @@ class ConfirmationPaymentTest extends TestCase
         $this->admittedApplication();
         $this->actingAs($this->applicantUser());
         Paystack::shouldReceive('getAuthorizationUrl')->once()->andThrow(new \RuntimeException('Gateway unavailable'));
+
+        $this->post(route('confirmation-payment.checkout', [], false))->assertRedirect('/dashboard')
+            ->assertSessionHas('error')->assertSessionMissing('confirmation_payment');
+        $this->assertDatabaseCount('confirmation_fee_payments', 0);
+    }
+
+    public function test_confirmation_checkout_requires_the_company_subaccount(): void
+    {
+        config(['paystack.administration_subaccount' => null]);
+        $this->admittedApplication();
+        $this->actingAs($this->applicantUser());
+        Paystack::shouldReceive('getAuthorizationUrl')->never();
 
         $this->post(route('confirmation-payment.checkout', [], false))->assertRedirect('/dashboard')
             ->assertSessionHas('error')->assertSessionMissing('confirmation_payment');

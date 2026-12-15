@@ -14,7 +14,6 @@ class TuitionPayments
 {
     public const MAX_NAIRA = 1000000;
     public const MIN_NAIRA_FOR_INSTALMENTS = 100;
-    public const PORTAL_CHARGE = 73500;
 
     public function isAvailable(): bool
     {
@@ -31,39 +30,48 @@ class TuitionPayments
             ->whereIn('status', ['success', 'pending'])->oldest('id')->get();
         $firstPayment = $payments->first();
         $amount = $firstPayment->tuition_amount ?? Setting::getSetting('school_fee');
-        $portalCharge = self::PORTAL_CHARGE;
         $paid = $payments->where('status', 'success')->keyBy('instalment');
         $pending = $payments->firstWhere('status', 'pending');
         $paidInFull = $paid->has(TuitionPayment::IN_FULL) || ($paid->has(1) && $paid->has(2));
-        $checkoutConfigured = $this->companySubaccount() !== null;
-        $amounts = [];
 
+        $instalmentCharge = $firstPayment && $firstPayment->instalment === 1 && $firstPayment->fees_included
+            ? $firstPayment->portal_charge
+            : Setting::getSetting('school_fee_instalment_charge');
+        $charges = [
+            TuitionPayment::IN_FULL => Setting::getSetting('school_fee_full_charge'),
+            1 => $instalmentCharge,
+            2 => $instalmentCharge,
+        ];
+
+        $amounts = [];
         if ($amount >= self::MIN_NAIRA_FOR_INSTALMENTS * 100) {
             $firstHalf = intdiv($amount, 2);
-            $amounts = [
-                TuitionPayment::IN_FULL => $amount + $portalCharge,
-                1 => $firstHalf + $portalCharge,
-                2 => $amount - $firstHalf + $portalCharge,
-            ];
+            foreach ([TuitionPayment::IN_FULL => $amount, 1 => $firstHalf, 2 => $amount - $firstHalf] as $option => $tuition) {
+                if ($charges[$option] > 0) {
+                    $amounts[$option] = $tuition + $charges[$option];
+                }
+            }
         }
 
-        $options = $paid->has(1) ? [2] : [TuitionPayment::IN_FULL, 1];
-        if ($pending) {
-            $options = [$pending->instalment];
+        $checkout = [];
+        if (!$paidInFull) {
+            if ($pending) {
+                $checkout = [$pending->instalment => $pending->amount];
+            } elseif ($this->companySubaccount() !== null) {
+                $options = $paid->has(1) ? [2] : [TuitionPayment::IN_FULL, 1];
+                $checkout = array_intersect_key($amounts, array_flip($options));
+            }
         }
 
         return [
             'programme' => $firstPayment->programme ?? $application->programme_name ?? '',
             'amount' => $amount,
-            'portal_charge' => $portalCharge,
+            'charges' => $charges,
             'amounts' => $amounts,
             'paid' => $paid,
             'pending' => $pending,
             'paid_in_full' => $paidInFull,
-            'checkout_configured' => $checkoutConfigured,
-            'checkout' => !$paidInFull && ($checkoutConfigured || $pending)
-                ? array_intersect_key($amounts, array_flip($options))
-                : [],
+            'checkout' => $checkout,
         ];
     }
 
@@ -75,22 +83,17 @@ class TuitionPayments
         }
 
         $payment->company_subaccount = $companySubaccount;
+        $payment->fees_included = true;
         $payload = [
             'email' => $payment->email,
             'amount' => $payment->amount,
             'currency' => $payment->currency,
             'reference' => $payment->reference,
             'callback_url' => route('tuition-payment.callback'),
+            'subaccount' => $companySubaccount,
+            'transaction_charge' => $payment->amount - $payment->portal_charge,
+            'bearer' => 'subaccount',
         ];
-        if ($payment->portal_charge > 0) {
-            $payload['split'] = [
-                'name' => $payment->reference,
-                'type' => 'flat',
-                'currency' => $payment->currency,
-                'bearer_type' => 'account',
-                'subaccounts' => [['subaccount' => $companySubaccount, 'share' => $payment->portal_charge]],
-            ];
-        }
 
         $response = $this->gateway($payment)->post('/transaction/initialize', $payload)->throw()->json();
 
@@ -130,7 +133,7 @@ class TuitionPayments
                 throw new UnexpectedValueException('The verified transaction did not match the tuition payment.');
             }
 
-            if ($payment->company_subaccount !== null) {
+            if ($payment->fees_included || $payment->company_subaccount !== null) {
                 $this->verifySettlement($payment, $transaction, $surcharge);
             } elseif ($surcharge > 0 && (
                 (string) ($transaction['requested_amount'] ?? '') !== (string) $payment->amount
@@ -154,9 +157,13 @@ class TuitionPayments
     private function companySubaccount(): ?string
     {
         $subaccount = config('paystack.tuition_company_subaccount');
-        if (config('paystack.tuition_pass_fees') !== true
+        if (blank($subaccount) && blank(config('paystack.tuition_secret_key'))) {
+            $subaccount = config('paystack.administration_subaccount');
+        }
+
+        if (config('paystack.tuition_pass_fees') !== false
             || !is_string($subaccount) || !preg_match('/^ACCT_[A-Za-z0-9]+$/D', $subaccount)
-            || !Schema::hasColumn('tuition_payments', 'company_subaccount')) {
+            || !Schema::hasColumns('tuition_payments', ['company_subaccount', 'fees_included'])) {
             return null;
         }
 
@@ -165,7 +172,17 @@ class TuitionPayments
 
     private function verifySettlement(TuitionPayment $payment, array $transaction, int $surcharge): void
     {
-        if (filter_var($transaction['fees'] ?? null, FILTER_VALIDATE_INT) !== $surcharge) {
+        $fee = filter_var($transaction['fees'] ?? null, FILTER_VALIDATE_INT);
+        $companyAmount = $payment->portal_charge;
+        if ($payment->fees_included) {
+            $verifiedSubaccount = $transaction['subaccount']['subaccount_code'] ?? $payment->company_subaccount;
+            if ($surcharge !== 0 || $fee === false || $fee < 0 || $fee > $companyAmount
+                || $payment->company_subaccount === null || $verifiedSubaccount !== $payment->company_subaccount) {
+                throw new UnexpectedValueException('The verified checkout did not match the configured tuition charge.');
+            }
+
+            $companyAmount -= $fee;
+        } elseif ($fee !== $surcharge) {
             throw new UnexpectedValueException('Paystack did not confirm that the checkout charge was paid separately.');
         }
 
@@ -178,11 +195,11 @@ class TuitionPayments
         $schoolAmount = $payment->amount - $payment->portal_charge;
         $companyShare = $companyShares[0] ?? [];
         if (filter_var($shares['integration'] ?? null, FILTER_VALIDATE_INT) !== $schoolAmount
-            || filter_var($shares['paystack'] ?? null, FILTER_VALIDATE_INT) !== $surcharge
+            || filter_var($shares['paystack'] ?? null, FILTER_VALIDATE_INT) !== $fee
             || !is_array($companyShares) || count($companyShares) !== ($payment->portal_charge > 0 ? 1 : 0)
             || ($payment->portal_charge > 0 && (
                 ($companyShare['subaccount_code'] ?? null) !== $payment->company_subaccount
-                || filter_var($companyShare['amount'] ?? null, FILTER_VALIDATE_INT) !== $payment->portal_charge
+                || filter_var($companyShare['amount'] ?? null, FILTER_VALIDATE_INT) !== $companyAmount
             ))) {
             throw new UnexpectedValueException('The verified Paystack shares did not match the school and company amounts.');
         }

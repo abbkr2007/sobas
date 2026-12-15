@@ -18,17 +18,23 @@ Before live rollout, make a test-mode application purchase and verify the amount
 
 Reference: https://paystack.com/docs/payments/split-payments/
 
+## Confirmation fees
+
+Confirmation checkout adds the configured confirmation fee and administration fee. It sends the confirmation fee as `transaction_charge` and uses the same `PAYSTACK_ADMIN_SUBACCOUNT` and `bearer=subaccount` as application checkout. The school receives the confirmation fee and the company receives the remainder of the administration fee after Paystack deducts its fee.
+
 ## School fees
 
-The school is the main payout account for the Paystack integration used by school fees. Verify the company's bank details on a subaccount under that integration. Each checkout sends ₦735 to the company as a fixed share, including both instalments when a student pays in two parts. Paystack's processing fee is added to the amount paid by the customer, and the school receives its full tuition share.
+Under **Application control → Payment Fees → School Fees**, enter the tuition amount, the full payment charge, and the charge per instalment. Each charge is the amount to add to the student's tuition payment. Set it high enough to cover Paystack's fee and the company's share.
 
-Enable Paystack's **Pass fees to customers** preference for the tuition integration. The application requires `PAYSTACK_TUITION_PASS_FEES=true` before enabling tuition checkout. Set the company subaccount code for the relevant test or live integration.
+The school is the main Paystack payout account. Checkout sends the tuition portion as `transaction_charge` and sets `bearer=subaccount`. Paystack pays the full tuition portion to the school, deducts its fee from the configured charge, and settles the balance to the company subaccount.
+
+Turn off **Pass fees to customers** in the tuition Paystack dashboard so checkout uses the total set by the portal. Verify the company's bank account before setting its subaccount code.
 
 ```dotenv
 PAYSTACK_TUITION_COMPANY_SUBACCOUNT=ACCT_your_verified_company_code
-PAYSTACK_TUITION_PASS_FEES=true
+PAYSTACK_TUITION_PASS_FEES=false
 ```
 
-Pass fees is a Paystack business preference. Verify it is enabled in the Paystack dashboard for the tuition integration; the environment setting is an explicit confirmation and cannot change the dashboard preference. If tuition uses a different Paystack business, configure its secret key with `PAYSTACK_TUITION_SECRET_KEY`. The application and confirmation fee checkouts use the existing main credentials.
+For a shared Paystack account, the portal uses `PAYSTACK_ADMIN_SUBACCOUNT` when the tuition subaccount is blank. For a separate tuition Paystack business, set `PAYSTACK_TUITION_SECRET_KEY` and the tuition company subaccount from that business.
 
-Deploy and apply the tuition settlement migration before enabling checkout. Refresh Laravel's configuration cache with `php artisan config:cache` after setting the environment variables. Test the full payment and both instalments in Paystack test mode. Check that each checkout adds Paystack's processing fee to tuition plus ₦735, while the company subaccount receives its ₦735 share and the school receives its full tuition portion. The automated tests mock the gateway. [Paystack's customer fee settings](https://support.paystack.com/en/articles/2130306) and [dynamic fixed splits](https://paystack.com/docs/v2/payments/split-payments/multi-split)
+Apply the tuition fee migration before enabling new checkouts. Refresh the Laravel configuration cache after changing the environment. Use Paystack test mode to check that the student pays tuition plus the saved charge and the school receives the full tuition portion. [Paystack's customer fee settings](https://support.paystack.com/en/articles/2130306) and [fixed splits with a subaccount](https://paystack.com/docs/payments/split-payments/)

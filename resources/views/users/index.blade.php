@@ -22,9 +22,11 @@
                     <button type="button" id="deleteSessionUsers" class="btn btn-outline-danger btn-sm" title="Delete all regular users in the selected session">
                         <i class="fas fa-trash-alt me-1" aria-hidden="true"></i>Delete Session Users
                     </button>
-                    <a href="{{ route('users.export') }}" id="exportUsers" class="btn btn-outline-success btn-sm" title="Export users in the selected session">
-                        <i class="fas fa-download me-1" aria-hidden="true"></i>Export
-                    </a>
+                    @if($activeSession)
+                        <a href="{{ route('users.export', ['academic_session_id' => $activeSession->id]) }}" class="btn btn-outline-success btn-sm">
+                            <i class="fas fa-download me-1" aria-hidden="true"></i>Export users
+                        </a>
+                    @endif
                     <a href="{{ route('bulk-users.create') }}" class="btn btn-success btn-sm">
                         <i class="fas fa-user-plus me-1" aria-hidden="true"></i>Generate Bulk Users
                     </a>
@@ -313,24 +315,6 @@
                         }
                     },
                 ]
-            });
-
-            function updateExportLink() {
-                const sessionId = $('#sessionFilter').val();
-                $('#exportUsers').attr(
-                    'href',
-                    '{{ route('users.export') }}?academic_session_id=' + encodeURIComponent(sessionId || '')
-                );
-            }
-
-            updateExportLink();
-
-
-            $('#exportUsers').on('click', function (event) {
-                if (!$('#sessionFilter').val()) {
-                    event.preventDefault();
-                    alert('Select an academic session before exporting users.');
-                }
             });
 
             $('#deleteSessionUsers').on('click', function () {

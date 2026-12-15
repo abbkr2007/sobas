@@ -23,6 +23,21 @@ class ApplicantFees
         return $defaults;
     }
 
+    public static function paystackSplit(int $schoolAmount): ?array
+    {
+        $code = config('paystack.administration_subaccount');
+        $subaccount = is_string($code) ? trim($code) : '';
+        if (!preg_match('/^ACCT_[A-Za-z0-9]+$/D', $subaccount)) {
+            return null;
+        }
+
+        return [
+            'subaccount' => $subaccount,
+            'transaction_charge' => $schoolAmount,
+            'bearer' => 'subaccount',
+        ];
+    }
+
     public static function formatNaira(int $amount): string
     {
         return '₦' . number_format($amount / 100, 2);

@@ -35,7 +35,10 @@ class SchoolFeeSettingsTest extends TestCase
 
         $this->actingAs($admin, 'admin')->get($settings)->assertOk()
             ->assertSee('class="portal-workspace"', false)
-            ->assertSeeInOrder(['Application fee (NGN)', 'Confirmation fee (NGN)', 'School fees amount (NGN)', '₦735.00']);
+            ->assertSeeInOrder([
+                'Application fee (NGN)', 'Confirmation fee (NGN)', 'School fees amount (NGN)',
+                'Full payment charge (NGN)', 'Charge per instalment (NGN)',
+            ]);
 
         $this->from($settings)->post($update, $this->settingsPayload('45000.50'))
             ->assertRedirect($settings)->assertSessionHasNoErrors();
@@ -44,20 +47,31 @@ class SchoolFeeSettingsTest extends TestCase
         $this->assertSame(1250050, Setting::getSetting('application_fee'));
         $this->assertSame(100000, Setting::getSetting('administration_fee'));
         $this->assertSame(1000000, Setting::getSetting('confirmation_fee'));
+        $this->assertSame(206600, Setting::getSetting('school_fee_full_charge'));
+        $this->assertSame(145686, Setting::getSetting('school_fee_instalment_charge'));
 
         $this->postJson($update, $this->settingsPayload('40000.501'))
             ->assertUnprocessable()->assertJsonValidationErrors(['school_fee_naira']);
         $this->postJson($update, $this->settingsPayload('99.99'))
             ->assertUnprocessable()->assertJsonValidationErrors(['school_fee_naira']);
+        $this->postJson($update, array_replace($this->settingsPayload('45000.50'), [
+            'school_fee_full_charge_naira' => '2066.001',
+            'school_fee_instalment_charge_naira' => '0',
+        ]))->assertUnprocessable()->assertJsonValidationErrors(['school_fee_full_charge_naira', 'school_fee_instalment_charge_naira']);
         $this->assertSame(4500050, Setting::getSetting('school_fee'));
 
         $this->from($settings)->post($update, $this->settingsPayload('0'))
             ->assertRedirect($settings)->assertSessionHasNoErrors();
         $this->assertSame(0, Setting::getSetting('school_fee'));
 
-        $this->from($settings)->post($update, $this->settingsPayload(''))
+        $this->from($settings)->post($update, array_replace($this->settingsPayload(''), [
+            'school_fee_full_charge_naira' => '',
+            'school_fee_instalment_charge_naira' => '',
+        ]))
             ->assertRedirect($settings)->assertSessionHasNoErrors();
         $this->assertNull(Setting::getSetting('school_fee'));
+        $this->assertNull(Setting::getSetting('school_fee_full_charge'));
+        $this->assertNull(Setting::getSetting('school_fee_instalment_charge'));
 
         $this->post(route('logout', [], false))->assertRedirect(route('login', [], false));
         $this->get(route('register', [], false))->assertOk()
@@ -74,12 +88,15 @@ class SchoolFeeSettingsTest extends TestCase
         $applicant = User::factory()->create([
             'mat_id' => 'MAT' . Str::upper(Str::random(12)),
             'academic_session_id' => $session->id,
+            'first_name' => 'Amina',
+            'last_name' => 'Bello',
         ]);
         $dashboard = route('dashboard', [], false);
         $submit = route('application.submit', [], false);
 
         $this->actingAs($applicant)->get(route('application.form', [], false))->assertRedirect($dashboard);
         $this->get($dashboard)->assertOk()->assertSee('value="JAMB Training Science"', false)
+            ->assertSee('value="Amina" required', false)->assertSee('value="Bello" required', false)
             ->assertDontSee('data-tuition', false)->assertDontSee('₦70,250.25');
         $this->postJson($submit, ['application_type' => 'Unknown programme'])->assertUnprocessable()
             ->assertJsonValidationErrors('application_type');
@@ -90,8 +107,8 @@ class SchoolFeeSettingsTest extends TestCase
         try {
             $this->from($dashboard)->post($submit, [
                 'application_id' => $applicant->mat_id,
-                'surname' => $applicant->last_name,
-                'firstname' => $applicant->first_name,
+                'surname' => 'Different surname',
+                'firstname' => 'Different first name',
                 'email' => $applicant->email,
                 'phone' => '08000000000',
                 'dob' => '2007-01-01',
@@ -116,6 +133,10 @@ class SchoolFeeSettingsTest extends TestCase
         }
 
         $application = Application::where('application_id', $applicant->mat_id)->firstOrFail();
+        $this->assertSame('Different first name', $application->firstname);
+        $this->assertSame('Different surname', $application->surname);
+        $this->assertSame($applicant->first_name, $applicant->fresh()->first_name);
+        $this->assertSame($applicant->last_name, $applicant->fresh()->last_name);
         $this->get($dashboard)->assertOk()->assertSee('Application submitted successfully')->assertDontSee('₦70,250.25');
 
         $application->update(['application_type' => 'jamb_training_science']);
@@ -131,6 +152,8 @@ class SchoolFeeSettingsTest extends TestCase
             'administration_fee_naira' => '1000.00',
             'confirmation_fee_naira' => '10000.00',
             'school_fee_naira' => $schoolFee,
+            'school_fee_full_charge_naira' => '2066.00',
+            'school_fee_instalment_charge_naira' => '1456.86',
         ];
     }
 }

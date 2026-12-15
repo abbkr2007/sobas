@@ -124,11 +124,11 @@
 
                                                 <div class="col-12 col-md-6 col-lg-4">
                                                     <div class="form-group">
-                                                        <label class="form-label">Surname <span class="required">*</span></label>
+                                                        <label for="applicant-surname" class="form-label">Surname <span class="required">*</span></label>
                                                         <div class="input-wrapper">
                                                             <i class="fas fa-user input-icon"></i>
-                                                            <input type="text" name="surname" class="form-control" 
-                                                                   value="{{ auth()->user()->last_name }}" required>
+                                                            <input id="applicant-surname" type="text" name="surname" class="form-control"
+                                                                   value="{{ old('surname', auth()->user()->last_name) }}" required>
                                                         </div>
                                                         @error('surname')<div class="error-message">{{ $message }}</div>@enderror
                                                     </div>
@@ -136,11 +136,11 @@
 
                                                 <div class="col-12 col-md-6 col-lg-4">
                                                     <div class="form-group">
-                                                        <label class="form-label">First Name <span class="required">*</span></label>
+                                                        <label for="applicant-firstname" class="form-label">First Name <span class="required">*</span></label>
                                                         <div class="input-wrapper">
                                                             <i class="fas fa-user input-icon"></i>
-                                                            <input type="text" name="firstname" class="form-control" 
-                                                                   value="{{ auth()->user()->first_name }}" required>
+                                                            <input id="applicant-firstname" type="text" name="firstname" class="form-control"
+                                                                   value="{{ old('firstname', auth()->user()->first_name) }}" required>
                                                         </div>
                                                         @error('firstname')<div class="error-message">{{ $message }}</div>@enderror
                                                     </div>

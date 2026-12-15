@@ -26,6 +26,11 @@ class ConfirmationPaymentController extends Controller
         }
 
         $fees = ApplicantFees::checkoutAmounts();
+        $split = ApplicantFees::paystackSplit($fees['confirmation_fee']);
+        if ($split === null) {
+            return redirect()->route('dashboard')->with('error', 'Confirmation fee checkout is temporarily unavailable. Please try again.');
+        }
+
         $amount = $fees['confirmation_fee'] + $fees['administration_fee'];
         $reference = 'CONF-' . Str::uuid()->toString();
 
@@ -36,7 +41,7 @@ class ConfirmationPaymentController extends Controller
                 'currency' => 'NGN',
                 'reference' => $reference,
                 'callback_url' => route('confirmation-payment.callback'),
-            ])->redirectNow();
+            ] + $split)->redirectNow();
         } catch (\Throwable $exception) {
             report($exception);
 

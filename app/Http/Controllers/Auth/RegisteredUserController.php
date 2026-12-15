@@ -78,13 +78,13 @@ class RegisteredUserController extends Controller
             return redirect('/')->with('error', 'Please complete the application details before paying.');
         }
 
-        $subaccount = trim((string) config('paystack.administration_subaccount'));
-        if (!preg_match('/^ACCT_[a-zA-Z0-9]+$/', $subaccount)) {
+        // Always calculate the price on the server, including for older sessions.
+        $fees = ApplicantFees::checkoutAmounts();
+        $split = ApplicantFees::paystackSplit($fees['application_fee']);
+        if ($split === null) {
             return redirect('/')->with('error', 'Payments are temporarily unavailable. Please try again later.');
         }
 
-        // Always calculate the price on the server, including for older sessions.
-        $fees = ApplicantFees::checkoutAmounts();
         $userData['amount'] = $fees['application_fee'] + $fees['administration_fee'];
         $request->session()->put('user_data', $userData);
 
@@ -94,10 +94,7 @@ class RegisteredUserController extends Controller
                 'amount' => $userData['amount'],
                 'currency' => 'NGN',
                 'callback_url' => route('payment.callback'),
-                'subaccount' => $subaccount,
-                'transaction_charge' => $fees['application_fee'],
-                'bearer' => 'subaccount',
-            ])->redirectNow();
+            ] + $split)->redirectNow();
         } catch (\Throwable $exception) {
             report($exception);
 

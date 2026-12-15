@@ -72,7 +72,7 @@
             </nav>
 
             <form method="POST" action="{{ route('admin.registration.update') }}" id="applicationControlForm" novalidate
-                  data-initial-step="{{ $errors->hasAny(['application_fee_naira', 'administration_fee_naira', 'confirmation_fee_naira', 'school_fee_naira']) ? 3 : ($errors->hasAny(['academic_session_id', 'viewing_academic_session_id', 'new_session_start_year']) ? 2 : 1) }}">
+                  data-initial-step="{{ $errors->hasAny(['application_fee_naira', 'administration_fee_naira', 'confirmation_fee_naira', 'school_fee_naira', 'school_fee_full_charge_naira', 'school_fee_instalment_charge_naira']) ? 3 : ($errors->hasAny(['academic_session_id', 'viewing_academic_session_id', 'new_session_start_year']) ? 2 : 1) }}">
                 @csrf
 
                 <section class="settings-panel settings-section form-panel mb-4 wizard-pane" id="portal-access-step" role="tabpanel" aria-labelledby="wizard-tab-1" data-step-panel="1">
@@ -189,12 +189,25 @@
                                 <div class="form-text" id="school-fee-help">Enter 0 for free tuition or leave blank until the amount is set.</div>
                                 @error('school_fee_naira')<div class="invalid-feedback" role="alert">{{ $message }}</div>@enderror
                             </div>
-                            <div class="col-sm-6 col-xl-4">
-                                <p class="form-label fw-bold">Portal charge</p>
-                                <p class="mb-1">{{ \App\Services\ApplicantFees::formatNaira(\App\Services\TuitionPayments::PORTAL_CHARGE) }}</p>
-                                <p class="form-text mb-0">Included once, with the first payment.</p>
-                            </div>
+                            @foreach ([
+                                'school_fee_full_charge_naira' => ['Full payment charge (NGN)', $fullPaymentCharge],
+                                'school_fee_instalment_charge_naira' => ['Charge per instalment (NGN)', $instalmentCharge],
+                            ] as $field => [$label, $charge])
+                                <div class="col-sm-6 col-xl-4">
+                                    @php($chargeInput = old($field, $charge === null ? '' : number_format($charge / 100, 2, '.', '')))
+                                    <label class="form-label fw-bold" for="{{ $field }}">{{ $label }}</label>
+                                    <input class="form-control @error($field) is-invalid @enderror" id="{{ $field }}"
+                                           name="{{ $field }}" type="number" inputmode="decimal" min="0.01"
+                                           max="{{ \App\Services\TuitionPayments::MAX_NAIRA }}" step="0.01"
+                                           value="{{ is_scalar($chargeInput) ? $chargeInput : '' }}" aria-describedby="tuition-charge-help"
+                                           @error($field) aria-invalid="true" @enderror>
+                                    @error($field)<div class="invalid-feedback" role="alert">{{ $message }}</div>@enderror
+                                </div>
+                            @endforeach
                         </div>
+                        <p class="form-text mb-0 mt-3" id="tuition-charge-help">
+                            Each charge covers Paystack processing and the company’s share. Leave a charge blank to hide that option for new tuition bills.
+                        </p>
                     </fieldset>
                     <div class="wizard-actions">
                         <button type="button" class="btn btn-light wizard-back" data-previous-step="2"><i class="fas fa-arrow-left me-2"></i>Back</button>

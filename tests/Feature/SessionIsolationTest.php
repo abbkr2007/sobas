@@ -155,7 +155,12 @@ class SessionIsolationTest extends TestCase
         $this->applicant($this->current, 'Pending', '00001');
         $this->applicant($this->previous, 'Pending', '00001');
         $this->applicant($this->previous, 'Admitted', '00002');
-        $listedUser = User::create(['mat_id' => 'MAT2500001', 'academic_session_id' => $this->previous->id]);
+        $listedUser = User::create([
+            'mat_id' => 'MAT2500001',
+            'academic_session_id' => $this->previous->id,
+            'first_name' => 'Amina',
+            'last_name' => 'Bello',
+        ]);
         $this->get(route('dashboard', [], false))->assertOk()->assertViewHas('currentSessionApplicationCount', 1);
         Setting::setSetting('viewing_academic_session_id', $this->previous->id, 'integer');
         $this->get(route('dashboard', [], false))->assertOk()
@@ -165,11 +170,15 @@ class SessionIsolationTest extends TestCase
             ->assertJsonPath('data.0.DT_RowIndex', 1)
             ->assertJsonPath('data.0.id', $listedUser->id)
             ->assertJsonPath('data.0.mat_id', 'MAT2500001');
+        $exportUrl = route('users.export', ['academic_session_id' => $this->previous->id]);
         $this->get(route('users.index', [], false))
             ->assertOk()
             ->assertSee('Users')
             ->assertSee('S/N')
+            ->assertSee('href="' . $exportUrl . '"', false)
             ->assertDontSee('User Management');
+        $export = $this->get($exportUrl)->assertDownload('users_2025_2026.csv')->streamedContent();
+        $this->assertStringContainsString('MAT2500001,2025/2026,Amina,Bello,', $export);
         $this->assertSame($this->current->id, app(AcademicSessionService::class)->current()->id);
         $this->assertStringStartsWith('MAT26', User::generateMatId());
     }

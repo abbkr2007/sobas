@@ -34,6 +34,8 @@ class RegistrationSettingsController extends Controller
             'administrationFee' => $fees['administration_fee'],
             'confirmationFee' => $fees['confirmation_fee'],
             'schoolFee' => Setting::getSetting('school_fee'),
+            'fullPaymentCharge' => Setting::getSetting('school_fee_full_charge'),
+            'instalmentCharge' => Setting::getSetting('school_fee_instalment_charge'),
         ]);
     }
 
@@ -57,6 +59,10 @@ class RegistrationSettingsController extends Controller
      */
     public function update(Request $request)
     {
+        $chargeRules = [
+            'bail', 'sometimes', 'nullable', 'numeric', 'min:0.01', 'max:' . TuitionPayments::MAX_NAIRA,
+            'regex:/^\d+(?:\.\d{1,2})?$/D',
+        ];
         $data = $request->validate([
             'registration_open' => 'required|boolean',
             'registration_closed_message' => 'required|string|max:500',
@@ -72,6 +78,8 @@ class RegistrationSettingsController extends Controller
                     }
                 },
             ],
+            'school_fee_full_charge_naira' => $chargeRules,
+            'school_fee_instalment_charge_naira' => $chargeRules,
             'academic_session_id' => 'nullable|exists:academic_sessions,id',
             'viewing_academic_session_id' => 'nullable|exists:academic_sessions,id',
             'new_session_start_year' => 'nullable|integer|min:2000|max:2100|unique:academic_sessions,start_year',
@@ -79,6 +87,8 @@ class RegistrationSettingsController extends Controller
             'school_fee_naira.regex' => 'Enter school fees with up to two decimal places.',
         ], [
             'school_fee_naira' => 'school fees amount',
+            'school_fee_full_charge_naira' => 'full payment charge',
+            'school_fee_instalment_charge_naira' => 'charge per instalment',
         ]);
 
         DB::transaction(function () use ($request, $data) {
@@ -88,12 +98,16 @@ class RegistrationSettingsController extends Controller
             Setting::setSetting('administration_fee', (int) round($request->administration_fee_naira * 100), 'integer');
             Setting::setSetting('confirmation_fee', (int) round($request->confirmation_fee_naira * 100), 'integer');
 
-            if (array_key_exists('school_fee_naira', $data)) {
-                $schoolFee = $data['school_fee_naira'];
-                if ($schoolFee === null) {
-                    Setting::where('key', 'school_fee')->delete();
+            foreach (['school_fee', 'school_fee_full_charge', 'school_fee_instalment_charge'] as $setting) {
+                $field = $setting . '_naira';
+                if (!array_key_exists($field, $data)) {
+                    continue;
+                }
+
+                if ($data[$field] === null) {
+                    Setting::where('key', $setting)->delete();
                 } else {
-                    Setting::setSetting('school_fee', (int) round($schoolFee * 100), 'integer');
+                    Setting::setSetting($setting, (int) round($data[$field] * 100), 'integer');
                 }
             }
 

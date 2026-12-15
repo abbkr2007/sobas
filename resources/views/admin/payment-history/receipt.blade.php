@@ -59,7 +59,7 @@
                 <tr><td>Tuition portion</td><td>{{ $payment->currency }} {{ number_format(($payment->amount - $portalCharge) / 100, 2) }}</td></tr>
             @endif
             @if ($portalCharge)
-                <tr><td>Portal charge</td><td>{{ $payment->currency }} {{ number_format($portalCharge / 100, 2) }}</td></tr>
+                <tr><td>{{ ($payment->fees_included ?? false) ? 'Payment charge (includes Paystack fee)' : 'Portal charge' }}</td><td>{{ $payment->currency }} {{ number_format($portalCharge / 100, 2) }}</td></tr>
             @endif
             @if ($paystackSurcharge)
                 <tr><td>Paystack processing fee</td><td>{{ $payment->currency }} {{ number_format($paystackSurcharge / 100, 2) }}</td></tr>

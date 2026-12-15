@@ -52,7 +52,7 @@ class TuitionPaymentController extends Controller
                 }
 
                 if (!isset($plan['checkout'][$instalment])) {
-                    if (empty($plan['checkout_configured'])) {
+                    if (!$plan['checkout']) {
                         return redirect()->route('dashboard')->with('error', 'School fees checkout is temporarily unavailable.');
                     }
                     return redirect()->route('dashboard')->with('error', 'Choose an available school fees payment on your dashboard.');
@@ -65,7 +65,7 @@ class TuitionPaymentController extends Controller
                     'tuition_amount' => $plan['amount'],
                     'instalment' => $instalment,
                     'amount' => $plan['checkout'][$instalment],
-                    'portal_charge' => $plan['portal_charge'],
+                    'portal_charge' => $plan['charges'][$instalment],
                     'currency' => 'NGN',
                     'reference' => 'TUITION-' . Str::uuid(),
                     'status' => 'pending',

@@ -23,6 +23,7 @@ class TuitionPayment extends Model
         'amount',
         'portal_charge',
         'paystack_surcharge',
+        'fees_included',
         'currency',
         'reference',
         'transaction_id',
@@ -36,5 +37,6 @@ class TuitionPayment extends Model
         'amount' => 'integer',
         'portal_charge' => 'integer',
         'paystack_surcharge' => 'integer',
+        'fees_included' => 'boolean',
     ];
 }
