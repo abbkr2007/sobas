@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicSession;
+use App\Models\AdminUser;
 use App\Models\Application;
 use App\Models\Setting;
 use App\Models\User;
@@ -52,7 +53,7 @@ class SessionIsolationTest extends TestCase
         $this->setUpSessionFixtures();
         $this->current = AcademicSession::where('start_year', 2026)->first();
         $this->previous = AcademicSession::create(['start_year' => 2025, 'end_year' => 2026, 'is_active' => false]);
-        $this->actingAs(new User(['mat_id' => 'ADMIN', 'email' => 'admin@example.test', 'user_type' => 'admin']));
+        $this->actingAs(new AdminUser(['email' => 'admin@example.test', 'user_type' => AdminUser::FULL_ADMIN_TYPE]), 'admin');
     }
 
     private function applicant(AcademicSession $session, string $status, string $serial): Application

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdminUser;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -149,7 +150,7 @@ class PaymentHistoryTest extends TestCase
         $this->withSession(['last_user_id' => $userId])->get(route('slip', [], false))
             ->assertOk()->assertSee('Application payment slip')->assertSee('REG-REF-1')->assertSee('₦11,000.00');
 
-        $this->actingAs($this->adminUser());
+        $this->actingAs($this->adminUser(), 'admin');
 
         $this->get(route('payment-history.index', [], false))
             ->assertOk()
@@ -213,13 +214,14 @@ class PaymentHistoryTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($this->adminUser())
+        $this->actingAs($this->adminUser(), 'admin')
             ->get(route('payment-history.receipt', ['confirmation', $paymentId], false))
             ->assertNotFound();
 
         $applicant = new User(['mat_id' => 'MAT2600002', 'email' => 'sam@example.com', 'user_type' => 'user']);
         $applicant->id = $userId;
-        $this->actingAs($applicant)
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($applicant, 'web')
             ->get(route('payment-history.index', [], false))
             ->assertForbidden();
     }
@@ -330,7 +332,7 @@ class PaymentHistoryTest extends TestCase
             'user_id' => $userId, 'amount' => 10000, 'currency' => 'NGN',
             'status' => 'pending', 'reference' => 'PENDING-SEARCH', 'created_at' => now(),
         ]);
-        $this->actingAs($this->adminUser());
+        $this->actingAs($this->adminUser(), 'admin');
         $url = route('payment-history.index', [
             'search' => 'ada lovelace', 'type' => 'application', 'status' => 'success', 'page' => 2,
         ], false);
@@ -367,7 +369,8 @@ class PaymentHistoryTest extends TestCase
         ]);
 
         foreach (['payment-history' => $this->adminUser(), 'my-payment-history' => $applicant] as $route => $user) {
-            $this->actingAs($user);
+            $this->app['auth']->forgetGuards();
+            $this->actingAs($user, $user instanceof AdminUser ? 'admin' : 'web');
             $this->get(route($route . '.index', [], false))->assertOk()
                 ->assertSee('APPLICATION-BEFORE-TUITION')
                 ->assertSee('CONFIRMATION-BEFORE-TUITION');
@@ -378,9 +381,9 @@ class PaymentHistoryTest extends TestCase
         }
     }
 
-    private function adminUser(): User
+    private function adminUser(): AdminUser
     {
-        $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
+        $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
         $admin->id = 99;
 
         return $admin;

@@ -7,6 +7,7 @@ use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -33,14 +34,26 @@ class LoginRequest extends FormRequest
         $this->ensureIsNotRateLimited();
 
         $loginInput = $this->input('login');
-        $field = filter_var($loginInput, FILTER_VALIDATE_EMAIL) ? 'email' : 'mat_id';
+        $isEmail = filter_var($loginInput, FILTER_VALIDATE_EMAIL) !== false;
+        $password = $this->input('password');
+        $remember = $this->filled('remember');
 
-        if (! Auth::attempt([$field => $loginInput, 'password' => $this->password], $this->filled('remember'))) {
+        if (Schema::hasTable('admin_users') && Auth::guard('admin')->attempt([
+            ($isEmail ? 'email' : 'login_name') => $loginInput,
+            'password' => $password,
+        ], $remember)) {
+            Auth::shouldUse('admin');
+        } elseif (! Auth::guard('web')->attempt([
+            ($isEmail ? 'email' : 'mat_id') => $loginInput,
+            'password' => $password,
+        ], $remember)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
                 'login' => __('auth.failed'),
             ]);
+        } else {
+            Auth::shouldUse('web');
         }
 
         RateLimiter::clear($this->throttleKey());

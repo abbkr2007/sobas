@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use App\Models\User;
 use App\Models\Payment;
@@ -42,10 +43,15 @@ class RegisteredUserController extends Controller
             return back()->with('error', Setting::getSetting('registration_closed_message', 'Application is currently closed.'));
         }
 
+        $emailRules = ['required', 'string', 'email', 'max:255', 'unique:users,email'];
+        if (Schema::hasTable('admin_users')) {
+            $emailRules[] = 'unique:admin_users,email';
+        }
+
         $request->validate([
             'first_name'   => 'required|string|max:255',
             'last_name'    => 'required|string|max:255',
-            'email'        => 'required|string|email|max:255|unique:users',
+            'email'        => $emailRules,
             'phone_number' => 'required|string|max:20',
         ]);
 

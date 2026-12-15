@@ -2,8 +2,9 @@
 
 namespace App\Providers;
 
+use App\Auth\ApplicantUserProvider;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Auth;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -25,6 +26,8 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        //
+        Auth::provider('applicants', function ($app, array $config) {
+            return new ApplicantUserProvider($app['hash'], $config['model']);
+        });
     }
 }

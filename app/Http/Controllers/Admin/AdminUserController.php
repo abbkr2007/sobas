@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Models\AdminUser;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +16,7 @@ class AdminUserController extends Controller
 {
     public function index()
     {
-        $admins = User::whereIn('user_type', ['admin', User::STAFF_ADMIN_TYPE])
+        $admins = AdminUser::whereIn('user_type', [AdminUser::FULL_ADMIN_TYPE, AdminUser::STAFF_ADMIN_TYPE])
             ->with('permissions')
             ->orderBy('first_name')
             ->orderBy('last_name')
@@ -28,7 +28,7 @@ class AdminUserController extends Controller
 
     public function create()
     {
-        return view('admin.users.form', ['admin' => null, 'menus' => User::ADMIN_MENUS]);
+        return view('admin.users.form', ['admin' => null, 'menus' => AdminUser::ADMIN_MENUS]);
     }
 
     public function store(Request $request)
@@ -36,7 +36,7 @@ class AdminUserController extends Controller
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:admin_users,email', 'unique:users,email'],
             'password' => ['bail', 'required', 'string', 'min:8', 'confirmed', function ($attribute, $value, $fail) {
                 if (strlen($value) > 72 || strpos($value, "\0") !== false) {
                     $fail('Use a password up to 72 bytes with no null characters.');
@@ -47,12 +47,12 @@ class AdminUserController extends Controller
         $menus = $data['menus'] ?? [];
         try {
             DB::transaction(function () use ($data, $menus) {
-                $admin = User::create([
+                $admin = AdminUser::create([
                     'first_name' => $data['first_name'],
                     'last_name' => $data['last_name'],
                     'email' => $data['email'],
                     'password' => Hash::make($data['password']),
-                    'user_type' => User::STAFF_ADMIN_TYPE,
+                    'user_type' => AdminUser::STAFF_ADMIN_TYPE,
                 ]);
 
                 if ($menus) {
@@ -75,8 +75,8 @@ class AdminUserController extends Controller
 
     public function edit($id)
     {
-        $admin = User::where('user_type', User::STAFF_ADMIN_TYPE)->findOrFail($id);
-        $menus = User::ADMIN_MENUS;
+        $admin = AdminUser::where('user_type', AdminUser::STAFF_ADMIN_TYPE)->findOrFail($id);
+        $menus = AdminUser::ADMIN_MENUS;
 
         return view('admin.users.form', compact('admin', 'menus'));
     }
@@ -87,7 +87,7 @@ class AdminUserController extends Controller
 
         try {
             DB::transaction(function () use ($id, $data) {
-                $admin = User::where('user_type', User::STAFF_ADMIN_TYPE)->lockForUpdate()->findOrFail($id);
+                $admin = AdminUser::where('user_type', AdminUser::STAFF_ADMIN_TYPE)->lockForUpdate()->findOrFail($id);
                 $this->syncMenus($admin, $data['menus'] ?? []);
             }, 3);
         } catch (QueryException $exception) {
@@ -106,13 +106,13 @@ class AdminUserController extends Controller
     {
         return [
             'menus' => ['nullable', 'array'],
-            'menus.*' => ['string', 'distinct', Rule::in(array_keys(User::ADMIN_MENUS))],
+            'menus.*' => ['string', 'distinct', Rule::in(array_keys(AdminUser::ADMIN_MENUS))],
         ];
     }
 
-    private function syncMenus(User $admin, array $menus): void
+    private function syncMenus(AdminUser $admin, array $menus): void
     {
-        $names = array_intersect(array_keys(User::ADMIN_MENUS), $menus);
+        $names = array_intersect(array_keys(AdminUser::ADMIN_MENUS), $menus);
         $rows = array_map(fn ($name) => ['name' => $name, 'guard_name' => 'web'], $names);
         Permission::query()->upsert($rows, ['name', 'guard_name'], ['name']);
 

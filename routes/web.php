@@ -82,7 +82,7 @@ Route::get('/clear', function () {
     Route::get('/confirmation-payment/callback', [ConfirmationPaymentController::class, 'callback'])->name('confirmation-payment.callback');
     Route::get('/slip', [SlipController::class, 'index'])->name('slip');
 
-    Route::group(['middleware' => 'auth'], function () {
+    Route::group(['middleware' => 'auth:admin,web'], function () {
 
     Route::middleware('admin.access:admin.applicants')->group(function () {
         Route::get('/applications-data', [ApplicantController::class, 'index'])->name('applications.data');

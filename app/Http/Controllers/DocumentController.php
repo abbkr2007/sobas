@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Document;
+use App\Models\User;
 use App\Mail\DocumentSubmittedMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,6 +24,7 @@ class DocumentController extends Controller
     public function store(Request $request)
     {
         abort_unless(Schema::hasTable('documents'), 404);
+        abort_unless($request->user() instanceof User, 403);
 
         // Validate the form data including the file
         $request->validate([
@@ -78,9 +80,10 @@ class DocumentController extends Controller
      *
      * @return \Illuminate\View\View
      */
-    public function history()
+    public function history(Request $request)
     {
         abort_unless(view()->exists('documents.history') && Schema::hasTable('documents'), 404);
+        abort_unless($request->user() instanceof User, 403);
 
         // Get the currently authenticated user's ID
         $userId = Auth::id();

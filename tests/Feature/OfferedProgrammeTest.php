@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdminUser;
 use App\Models\Application;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
@@ -32,7 +33,7 @@ class OfferedProgrammeTest extends TestCase
 
     public function test_admin_can_change_programme_without_changing_matric_or_status(): void
     {
-        $this->actingAs(new User(['user_type' => 'admin']));
+        $this->actingAs(new AdminUser(['user_type' => AdminUser::FULL_ADMIN_TYPE]), 'admin');
         $application = $this->applicant();
         $this->postJson(route('admissions.programme', $application->id, false), ['programme' => 'Remedial Science'])
             ->assertOk()->assertJson(['success' => true]);
@@ -44,7 +45,7 @@ class OfferedProgrammeTest extends TestCase
 
     public function test_invalid_programme_and_confirmed_applicants_are_rejected(): void
     {
-        $this->actingAs(new User(['user_type' => 'admin']));
+        $this->actingAs(new AdminUser(['user_type' => AdminUser::FULL_ADMIN_TYPE]), 'admin');
         $application = $this->applicant();
         $url = route('admissions.programme', $application->id, false);
         $this->postJson($url, ['programme' => 'Invalid'])->assertStatus(422);

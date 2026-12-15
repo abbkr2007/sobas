@@ -10,6 +10,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -96,6 +97,10 @@ class UserController extends Controller
             'phone_number' => ['present', 'nullable', 'string', 'max:255'],
             'plain_password' => ['present', 'nullable', 'string', 'regex:/\A[^\x00]{1,72}\z/'],
         ];
+        if ($column === 'email' && Schema::hasTable('admin_users')) {
+            $rules['email'][] = 'unique:admin_users,email';
+        }
+
         $data = $request->validate(['value' => $rules[$column]], [
             'value.regex' => 'Use a password up to 72 bytes with no null characters.',
         ], ['value' => str_replace('_', ' ', $column)]);
@@ -144,9 +149,7 @@ class UserController extends Controller
         $session = app(AcademicSessionService::class)->viewing();
         abort_unless($session && (int) $session->id === (int) $data['academic_session_id'], 409, 'The viewing session changed. Reload this page.');
 
-        $users = User::where('user_type', 'user')
-            ->where('id', '<>', auth()->id())
-            ->where('academic_session_id', $session->id);
+        $users = User::where('user_type', 'user')->where('academic_session_id', $session->id);
 
         $count = $users->count();
         $users->delete();

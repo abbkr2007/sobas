@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicSession;
+use App\Models\AdminUser;
 use App\Models\Application;
 use App\Models\ConfirmationFeePayment;
 use App\Models\Setting;
@@ -16,7 +17,7 @@ use Tests\TestCase;
 
 class AdminMenuAccessTest extends TestCase
 {
-    private User $fullAdmin;
+    private AdminUser $fullAdmin;
     private AcademicSession $session;
 
     protected function setUp(): void
@@ -28,16 +29,12 @@ class AdminMenuAccessTest extends TestCase
         $this->artisan('migrate')->assertExitCode(0);
 
         $this->session = AcademicSession::create(['start_year' => 2026, 'end_year' => 2027, 'is_active' => true]);
-        $this->fullAdmin = User::factory()->create([
-            'user_type' => 'admin',
-            'mat_id' => null,
-            'academic_session_id' => $this->session->id,
-        ]);
+        $this->fullAdmin = AdminUser::factory()->create();
     }
 
     public function test_full_admin_can_create_staff_with_access_to_only_the_selected_menu(): void
     {
-        $response = $this->actingAs($this->fullAdmin)->get('/admin-users')->assertOk()->assertSee('Add Admin')->assertSee('Full access')
+        $response = $this->actingAs($this->fullAdmin, 'admin')->get('/admin-users')->assertOk()->assertSee('Add Admin')->assertSee('Full access')
             ->assertSee('data-bs-target="#portalSidebar"', false)
             ->assertSee('aria-controls="enrollment-menu-portal"', false)
             ->assertSeeInOrder(['id="user-menu-portal"', 'href="' . route('admin-users.index') . '"', 'href="' . route('users.index') . '"'], false);
@@ -45,13 +42,13 @@ class AdminMenuAccessTest extends TestCase
         $this->get('/admin-users/create')->assertOk()->assertSee('Menu access');
         $staff = $this->createStaff(['admin.admissions']);
         $this->assertTrue(Hash::check('staff-password', $staff->password));
-        $this->assertNull($staff->plain_password);
-        $this->assertNull($staff->academic_session_id);
+        $this->assertDatabaseMissing('users', ['email' => $staff->email]);
         $this->get('/admin-users')->assertOk()->assertSee($staff->email)->assertSee('Edit access');
 
         $this->post('/logout')->assertRedirect('/login');
         $this->post('/login', ['login' => $staff->email, 'password' => 'staff-password'])->assertRedirect('/dashboard');
-        $this->assertAuthenticatedAs($staff);
+        $this->assertAuthenticatedAs($staff, 'admin');
+        $this->assertGuest('web');
 
         $this->get('/dashboard')->assertOk()
             ->assertSee('Administration dashboard')
@@ -75,7 +72,7 @@ class AdminMenuAccessTest extends TestCase
 
     public function test_full_admin_can_replace_and_remove_a_staff_accounts_menu_access(): void
     {
-        $this->actingAs($this->fullAdmin);
+        $this->actingAs($this->fullAdmin, 'admin');
         $staff = $this->createStaff(['admin.admissions']);
         $this->get('/admin-users/' . $staff->id . '/edit')->assertOk()->assertSee('Edit admin access');
         $this->patchJson('/admin-users/' . $staff->id, ['menus' => ['admin-users']])
@@ -83,19 +80,19 @@ class AdminMenuAccessTest extends TestCase
         $this->patchJson('/admin-users/' . $this->fullAdmin->id, ['menus' => []])->assertNotFound();
         $this->patch('/admin-users/' . $staff->id, ['menus' => ['admin.applicants', 'admin.settings']])->assertRedirect('/admin-users');
 
-        $this->actingAs($staff->fresh());
+        $this->actingAs($staff->fresh(), 'admin');
         $this->get('/admissions')->assertForbidden();
         $this->get('/applicants')->assertOk();
         $this->get('/admin/registration-settings')->assertOk();
 
-        $this->actingAs($this->fullAdmin)->patch('/admin-users/' . $staff->id, [])->assertRedirect('/admin-users');
-        $this->actingAs($staff->fresh())->get('/applicants')->assertForbidden();
+        $this->actingAs($this->fullAdmin, 'admin')->patch('/admin-users/' . $staff->id, [])->assertRedirect('/admin-users');
+        $this->actingAs($staff->fresh(), 'admin')->get('/applicants')->assertForbidden();
         $this->get('/dashboard')->assertOk()->assertSee('Dashboard access.');
     }
 
     public function test_new_staff_can_have_dashboard_access_only(): void
     {
-        $this->actingAs($this->fullAdmin)->get('/admin-users/create')->assertOk()->assertSee('Menu access (optional)');
+        $this->actingAs($this->fullAdmin, 'admin')->get('/admin-users/create')->assertOk()->assertSee('Menu access (optional)');
 
         foreach (['omitted' => [], 'empty' => ['menus' => []], 'null' => ['menus' => null]] as $option => $menus) {
             $email = $option . '@example.test';
@@ -104,12 +101,13 @@ class AdminMenuAccessTest extends TestCase
                 'password' => 'staff-password', 'password_confirmation' => 'staff-password',
             ])->assertRedirect('/admin-users')->assertSessionHasNoErrors();
 
-            $staff = User::where('email', $email)->firstOrFail();
-            $this->assertSame(User::STAFF_ADMIN_TYPE, $staff->user_type);
+            $staff = AdminUser::where('email', $email)->firstOrFail();
+            $this->assertSame(AdminUser::STAFF_ADMIN_TYPE, $staff->user_type);
             $this->assertSame([], $staff->adminMenus());
+            $this->assertDatabaseMissing('users', ['email' => $email]);
         }
 
-        $this->actingAs($staff)->get('/dashboard')->assertOk()->assertSee('Dashboard access.');
+        $this->actingAs($staff, 'admin')->get('/dashboard')->assertOk()->assertSee('Dashboard access.');
         $this->get('/admin/registration-settings')->assertForbidden();
     }
 
@@ -118,20 +116,20 @@ class AdminMenuAccessTest extends TestCase
         DB::unprepared("CREATE TRIGGER reject_staff_permission BEFORE INSERT ON model_has_permissions
             BEGIN SELECT RAISE(ABORT, 'Test permission save failure'); END");
 
-        $this->actingAs($this->fullAdmin)->from('/admin-users/create')->post('/admin-users', [
+        $this->actingAs($this->fullAdmin, 'admin')->from('/admin-users/create')->post('/admin-users', [
             'first_name' => 'Failed', 'last_name' => 'Admin', 'email' => 'failed-admin@example.test',
             'password' => 'staff-password', 'password_confirmation' => 'staff-password',
             'menus' => ['admin.settings'],
         ])->assertRedirect('/admin-users/create')->assertSessionHas('error')->assertSessionMissing('_old_input.password');
 
-        $this->assertDatabaseMissing('users', ['email' => 'failed-admin@example.test']);
+        $this->assertDatabaseMissing('admin_users', ['email' => 'failed-admin@example.test']);
         $this->assertDatabaseMissing('permissions', ['name' => 'admin.settings']);
     }
 
     public function test_permission_management_rejects_unknown_permissions_without_changing_assignments(): void
     {
         $role = Role::findOrCreate('test-role', 'web');
-        $this->actingAs($this->fullAdmin)->post('/permission', ['title' => 'test-permission'])
+        $this->actingAs($this->fullAdmin, 'admin')->post('/permission', ['title' => 'test-permission'])
             ->assertRedirect()->assertSessionHasNoErrors();
         $permission = Permission::findByName('test-permission', 'web');
 
@@ -148,7 +146,7 @@ class AdminMenuAccessTest extends TestCase
         $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
         $this->createApplicantRecord($applicant);
 
-        $this->actingAs($this->fullAdmin);
+        $this->actingAs($this->fullAdmin, 'admin');
         foreach (['first_name' => '', 'email' => $this->fullAdmin->email, 'mat_id' => 'MAT-EDITED'] as $column => $value) {
             $this->postJson('/users/inline-update', ['id' => $applicant->id, 'column' => $column, 'value' => $value])
                 ->assertUnprocessable()->assertJsonValidationErrors('value');
@@ -168,33 +166,38 @@ class AdminMenuAccessTest extends TestCase
 
     public function test_users_menu_access_only_allows_managing_applicant_accounts(): void
     {
-        $this->actingAs($this->fullAdmin);
+        $this->actingAs($this->fullAdmin, 'admin');
         $staff = $this->createStaff(['admin.users']);
-        $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
+        $applicant = User::factory()->create(['id' => $staff->id, 'academic_session_id' => $this->session->id]);
 
-        $this->actingAs($staff)->getJson('/users', ['X-Requested-With' => 'XMLHttpRequest'])
+        $this->actingAs($staff, 'admin')->getJson('/users', ['X-Requested-With' => 'XMLHttpRequest'])
             ->assertOk()->assertJsonPath('recordsTotal', 1)->assertJsonPath('data.0.id', $applicant->id);
         $this->get('/users')->assertOk()
             ->assertSee('id="user-menu-portal"', false)
             ->assertDontSee('href="' . route('admin-users.index') . '"', false);
         $this->postJson('/users/inline-update', ['id' => $applicant->id, 'column' => 'first_name', 'value' => 'Updated'])->assertOk();
         $this->assertSame('Updated', $applicant->fresh()->first_name);
+        $this->assertSame($staff->first_name, $staff->fresh()->first_name);
         $this->postJson('/users/inline-update', ['id' => $this->fullAdmin->id, 'column' => 'plain_password', 'value' => 'changed'])
             ->assertNotFound();
         $this->deleteJson('/users/' . $this->fullAdmin->id)->assertNotFound();
         $this->patchJson('/admin-users/' . $staff->id, ['menus' => ['admin.settings']])->assertForbidden();
         $this->putJson('/role-permission-update', [])->assertForbidden();
         $this->postJson('/academic-sessions/create', ['start_year' => 2027])->assertForbidden();
+        $this->deleteJson('/users/by-session', ['academic_session_id' => $this->session->id])
+            ->assertOk()->assertJsonPath('count', 1);
+        $this->assertDatabaseMissing('users', ['id' => $applicant->id]);
+        $this->assertDatabaseHas('admin_users', ['id' => $staff->id]);
     }
 
     public function test_staff_cannot_open_application_records_from_an_unassigned_section(): void
     {
-        $this->actingAs($this->fullAdmin);
+        $this->actingAs($this->fullAdmin, 'admin');
         $staff = $this->createStaff(['admin.applicants']);
         $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
         $application = $this->createApplicantRecord($applicant);
 
-        $this->actingAs($staff)->getJson('/applicant/' . $application->id . '/details')->assertOk();
+        $this->actingAs($staff, 'admin')->getJson('/applicant/' . $application->id . '/details')->assertOk();
         $this->postJson('/applicants/' . $application->id . '/update-status', ['status' => 'Admitted'])->assertOk();
         $this->getJson('/applicant/' . $application->id . '/details')->assertNotFound();
         $this->get('/applications/' . $application->id . '/acknowledgment')->assertForbidden();
@@ -211,7 +214,7 @@ class AdminMenuAccessTest extends TestCase
         $oldStudent = $this->createApplicantRecord(User::factory()->create(['academic_session_id' => $oldSession->id]), 'Confirmed');
         $printUrl = route('student-id-cards.print', $admitted->id, false);
 
-        $this->actingAs($this->fullAdmin)->get('/student-id-cards')->assertOk()->assertSee('No confirmed students found.');
+        $this->actingAs($this->fullAdmin, 'admin')->get('/student-id-cards')->assertOk()->assertSee('No confirmed students found.');
         $this->get($printUrl)->assertNotFound();
         $this->get(route('student-id-cards.print', $pending->id, false))->assertNotFound();
         $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertNotFound();
@@ -236,7 +239,7 @@ class AdminMenuAccessTest extends TestCase
             ->assertSee($studentNumber)->assertSee($this->session->label);
 
         $staff = $this->createStaff(['admin.confirmations']);
-        $this->actingAs($staff)->get('/student-id-cards')->assertOk()->assertSee($admitted->application_id);
+        $this->actingAs($staff, 'admin')->get('/student-id-cards')->assertOk()->assertSee($admitted->application_id);
         $this->get($printUrl)->assertOk();
 
         Setting::setSetting('viewing_academic_session_id', $oldSession->id, 'integer');
@@ -245,7 +248,8 @@ class AdminMenuAccessTest extends TestCase
         $this->get($printUrl)->assertNotFound();
         $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertOk()->assertSee($oldSession->label);
 
-        $this->actingAs($applicant)->get('/student-id-cards')->assertForbidden();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($applicant, 'web')->get('/student-id-cards')->assertForbidden();
         $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertForbidden();
     }
 
@@ -268,7 +272,7 @@ class AdminMenuAccessTest extends TestCase
         ]);
     }
 
-    private function createStaff(array $menus): User
+    private function createStaff(array $menus): AdminUser
     {
         $this->post('/admin-users', [
             'first_name' => 'Staff',
@@ -279,8 +283,8 @@ class AdminMenuAccessTest extends TestCase
             'menus' => $menus,
         ])->assertRedirect('/admin-users')->assertSessionHasNoErrors();
 
-        $staff = User::where('email', 'staff@example.test')->firstOrFail();
-        $this->assertSame(User::STAFF_ADMIN_TYPE, $staff->user_type);
+        $staff = AdminUser::where('email', 'staff@example.test')->firstOrFail();
+        $this->assertSame(AdminUser::STAFF_ADMIN_TYPE, $staff->user_type);
         $this->assertSame($menus, array_keys($staff->adminMenus()));
 
         return $staff;

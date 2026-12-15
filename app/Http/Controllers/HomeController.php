@@ -15,6 +15,7 @@ use Barryvdh\DomPDF\Facade\Pdf as FacadePdf;
 use Barryvdh\DomPDF\PDF as DomPDFPDF;
 
 use App\Models\Application;
+use App\Models\User;
 use App\Services\AcademicSessionService;
 use App\Services\ApplicantFees;
 use App\Services\TuitionPayments;
@@ -50,7 +51,7 @@ class HomeController extends Controller
         ? Application::where('academic_session_id', $currentSession->id)->whereDate('created_at', today())->count()
         : 0;
     $sessionUserCount = $currentSession && $canViewUsers
-        ? \App\Models\User::where('academic_session_id', $currentSession->id)->count()
+        ? User::where('user_type', 'user')->where('academic_session_id', $currentSession->id)->count()
         : 0;
 
     // Pass data to the view

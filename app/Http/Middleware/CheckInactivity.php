@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 
 class CheckInactivity
 {
@@ -23,28 +22,22 @@ class CheckInactivity
             return $next($request);
         }
 
-        // Only check inactivity for authenticated users
-        if (Auth::check()) {
-            $maxInactivityTime = config('session.inactivity_timeout', 60); // Default 60 minutes
-            $lastActivityTime = Session::get('last_activity');
+        if (Auth::guard('admin')->check() || Auth::guard('web')->check()) {
+            $session = $request->session();
+            $timeout = config('session.inactivity_timeout', 60) * 60;
+            $lastActivityTime = $session->get('last_activity');
             $currentTime = time();
 
-            // If there's a recorded last activity time
-            if ($lastActivityTime) {
-                $inactivityDuration = $currentTime - $lastActivityTime;
+            if ($lastActivityTime && $currentTime - $lastActivityTime > $timeout) {
+                Auth::guard('admin')->logout();
+                Auth::guard('web')->logout();
+                $session->invalidate();
+                $session->regenerateToken();
 
-                // Check if inactivity timeout has been exceeded
-                if ($inactivityDuration > ($maxInactivityTime * 60)) {
-                    // Logout the user
-                    Auth::logout();
-                    Session::flush();
-                    
-                    return redirect()->route('login')->with('message', 'Your session has expired due to inactivity. Please login again.');
-                }
+                return redirect()->route('login')->with('message', 'Your session has expired due to inactivity. Please login again.');
             }
 
-            // Update the last activity timestamp
-            Session::put('last_activity', $currentTime);
+            $session->put('last_activity', $currentTime);
         }
 
         return $next($request);

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mail\ApplicationConfirmationMail;
 use App\Models\AcademicSession;
+use App\Models\AdminUser;
 use App\Models\Application;
 use App\Models\Setting;
 use App\Models\User;
@@ -28,11 +29,11 @@ class SchoolFeeSettingsTest extends TestCase
 
     public function test_admin_can_save_and_clear_the_shared_school_fee(): void
     {
-        $admin = User::factory()->create(['user_type' => 'admin', 'mat_id' => null]);
+        $admin = AdminUser::factory()->create();
         $settings = route('admin.registration.index', [], false);
         $update = route('admin.registration.update', [], false);
 
-        $this->actingAs($admin)->get($settings)->assertOk()
+        $this->actingAs($admin, 'admin')->get($settings)->assertOk()
             ->assertSee('class="portal-workspace"', false)
             ->assertSeeInOrder(['Application fee (NGN)', 'Confirmation fee (NGN)', 'School fees amount (NGN)', '₦735.00']);
 

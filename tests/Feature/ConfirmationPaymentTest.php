@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AdminUser;
 use App\Models\Application;
 use App\Models\ConfirmationFeePayment;
 use App\Models\Setting;
@@ -153,9 +154,9 @@ class ConfirmationPaymentTest extends TestCase
 
     public function test_admin_settings_save_all_fee_values_in_kobo(): void
     {
-        $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
+        $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
         $admin->id = 8;
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
 
         $this->post(route('admin.registration.update', [], false), [
             'registration_open' => '1',
@@ -187,8 +188,8 @@ class ConfirmationPaymentTest extends TestCase
             ]);
         }
 
-        $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
-        $this->actingAs($admin);
+        $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
+        $this->actingAs($admin, 'admin');
 
         $this->get('/admissions')->assertOk()->assertViewHas('feeStatus', 'paid')
             ->assertSee('Confirmation Fee Paid')->assertSee('Confirmation Fee Not Paid');
@@ -240,9 +241,9 @@ class ConfirmationPaymentTest extends TestCase
     public function test_admin_cannot_set_confirmed_through_the_generic_status_editor(): void
     {
         $application = $this->admittedApplication();
-        $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
+        $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
         $admin->id = 8;
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
 
         $this->postJson(route('applicants.update-field', $application->id, false), [
             'field' => 'status',
@@ -257,9 +258,9 @@ class ConfirmationPaymentTest extends TestCase
         $application = $this->admittedApplication();
         $application->application_type = 'Matric Arts';
         $application->save();
-        $admin = new User(['mat_id' => 'ADMIN1', 'email' => 'admin@example.com', 'user_type' => 'admin']);
+        $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
         $admin->id = 8;
-        $this->actingAs($admin);
+        $this->actingAs($admin, 'admin');
 
         $this->postJson(route('admissions.confirm', $application->id, false))->assertUnprocessable();
         $this->assertSame('Admitted', $application->fresh()->status);
