@@ -235,7 +235,7 @@ class ApplicantController extends Controller
 
         if ($request->ajax()) {
             try {
-                $confirmations = $this->sessionApplications()->select(['id', 'application_id', 'surname', 'firstname', 'middlename', 'application_type', 'gender', 'state', 'lga', 'status', 'created_at'])
+                $confirmations = $this->sessionApplications()->select(['id', 'application_id', 'confirmation_number', 'surname', 'firstname', 'middlename', 'application_type', 'gender', 'state', 'lga', 'status', 'created_at'])
                                 ->where('status', 'Confirmed');
                 $this->applyProgrammeFilter($confirmations, $selectedProgramme);
                 

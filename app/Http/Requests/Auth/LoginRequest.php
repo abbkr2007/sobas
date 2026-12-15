@@ -3,6 +3,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\Application;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
@@ -43,16 +44,33 @@ class LoginRequest extends FormRequest
             'password' => $password,
         ], $remember)) {
             Auth::shouldUse('admin');
-        } elseif (! Auth::guard('web')->attempt([
-            ($isEmail ? 'email' : 'mat_id') => $loginInput,
-            'password' => $password,
-        ], $remember)) {
-            RateLimiter::hit($this->throttleKey());
-
-            throw ValidationException::withMessages([
-                'login' => __('auth.failed'),
-            ]);
         } else {
+            $authenticated = Auth::guard('web')->attempt([
+                ($isEmail ? 'email' : 'mat_id') => $loginInput,
+                'password' => $password,
+            ], $remember);
+
+            if (!$authenticated && !$isEmail) {
+                $application = Application::where('confirmation_number', $loginInput)
+                    ->where('status', 'Confirmed')
+                    ->first();
+
+                if ($application) {
+                    $authenticated = Auth::guard('web')->attempt([
+                        'mat_id' => $application->application_id,
+                        'password' => $password,
+                    ], $remember);
+                }
+            }
+
+            if (!$authenticated) {
+                RateLimiter::hit($this->throttleKey());
+
+                throw ValidationException::withMessages([
+                    'login' => __('auth.failed'),
+                ]);
+            }
+
             Auth::shouldUse('web');
         }
 

@@ -73,6 +73,10 @@ class SessionIsolationTest extends TestCase
         foreach (['applicants' => 'Pending', 'admissions' => 'Admitted', 'confirmations' => 'Confirmed'] as $page => $status) {
             $new = $this->applicant($this->current, $status, (string) (100 + strlen($page)));
             $old = $this->applicant($this->previous, $status, (string) (100 + strlen($page)));
+            if ($page === 'confirmations') {
+                $new->update(['confirmation_number' => '2610001']);
+                $old->update(['confirmation_number' => '2510001']);
+            }
             foreach ([$this->current, $this->previous] as $selected) {
                 Setting::setSetting('viewing_academic_session_id', $selected->id, 'integer');
                 $expected = $selected->id === $this->current->id ? $new : $old;
@@ -80,6 +84,10 @@ class SessionIsolationTest extends TestCase
                 $params = ['year' => 1999, 'session_id' => 'all', 'fee_status' => 'unpaid'];
                 $this->getJson(route($page . '.index', $params, false), ['X-Requested-With' => 'XMLHttpRequest'])
                     ->assertOk()->assertJsonPath('recordsTotal', 1)->assertJsonPath('data.0.application_id', $expected->application_id);
+                if ($page === 'confirmations') {
+                    $this->getJson(route($page . '.index', $params, false), ['X-Requested-With' => 'XMLHttpRequest'])
+                        ->assertOk()->assertJsonPath('data.0.confirmation_number', $expected->confirmation_number);
+                }
                 $search = [
                     'search' => ['value' => $hidden->application_id],
                     'columns' => [['data' => 'application_id', 'name' => 'application_id', 'searchable' => 'true']],

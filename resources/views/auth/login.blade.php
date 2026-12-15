@@ -3,10 +3,10 @@
                       icon="Lock" alternate="register">
     <form class="portal-auth-form" method="POST" action="{{ route('login') }}">
         @csrf
-        <x-portal-auth-field name="login" label="Email or matric number"
+        <x-portal-auth-field name="login" label="Email, matric number, or confirmation number"
                              :value="env('IS_DEMO') ? 'admin@example.com' : null"
                              autocomplete="username" autocapitalize="none" spellcheck="false"
-                             placeholder="Enter your email or matric number" />
+                             placeholder="Enter your email, matric number, or confirmation number" />
 
         <div class="portal-field">
             <label for="password">Password</label>

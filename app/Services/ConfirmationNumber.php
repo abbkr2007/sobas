@@ -21,13 +21,17 @@ class ConfirmationNumber
             }
 
             $programme = strtolower(trim(str_replace('_', ' ', $record->application_type)));
-            if ($programme === 'matric science') {
+            if ($programme === 'matric' || strpos($programme, 'matric ') === 0) {
                 $sequenceCode = '10';
-                $numberCode = '';
-                $width = 5;
+                $numberCode = '10';
+                $width = 3;
+            } elseif ($programme === 'jamb training science') {
+                $sequenceCode = '30';
+                $numberCode = '30';
+                $width = 3;
             } elseif ($programme === 'remedial' || strpos($programme, 'remedial ') === 0) {
-                $sequenceCode = '26';
-                $numberCode = '26';
+                $sequenceCode = '20';
+                $numberCode = '20';
                 $width = 3;
             } else {
                 // Other programmes retain their current letter numbering.

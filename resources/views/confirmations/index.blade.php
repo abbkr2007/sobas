@@ -38,6 +38,7 @@
                     <tr>
                         <th class="text-nowrap">S/N</th>
                         <th class="text-nowrap">Matric Number</th>
+                        <th class="text-nowrap">Confirmation Number</th>
                         <th class="text-nowrap">Full Name</th>
                         <th class="text-nowrap">Programme</th>
                         <th class="text-nowrap">Gender</th>
@@ -106,8 +107,8 @@
             text-align: center !important;
         }
 
-        .custom-table th:nth-child(7),
-        .custom-table td:nth-child(7) {
+        .custom-table th:nth-child(8),
+        .custom-table td:nth-child(8) {
             position: sticky;
             right: 0;
             z-index: 3;
@@ -117,7 +118,7 @@
             box-shadow: -5px 0 8px -8px rgba(0, 0, 0, 0.7);
         }
 
-        .custom-table thead th:nth-child(7) {
+        .custom-table thead th:nth-child(8) {
             z-index: 4;
             background: #17a2b8;
         }
@@ -171,11 +172,11 @@
             text-overflow: ellipsis !important;
         }
         
-        .custom-table th:nth-child(5), .custom-table td:nth-child(5) { width: 48px !important; }
+        .custom-table th:nth-child(6), .custom-table td:nth-child(6) { width: 48px !important; }
 
         /* Text formatting */
-        .custom-table td:nth-child(3), /* Full Name */
-        .custom-table td:nth-child(4) { /* Application Type */
+        .custom-table td:nth-child(4), /* Full Name */
+        .custom-table td:nth-child(5) { /* Application Type */
             text-transform: capitalize !important;
         }
         
@@ -234,6 +235,7 @@
                 columns: [
                     { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
                     { data: 'application_id', name: 'application_id' },
+                    { data: 'confirmation_number', name: 'confirmation_number', defaultContent: '—' },
                     { data: 'full_name', name: 'full_name' },
                     { data: 'application_type', name: 'application_type' },
                     {
