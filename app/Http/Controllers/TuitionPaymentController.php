@@ -65,7 +65,7 @@ class TuitionPaymentController extends Controller
                     'tuition_amount' => $plan['amount'],
                     'instalment' => $instalment,
                     'amount' => $plan['checkout'][$instalment],
-                    'portal_charge' => $instalment === 2 ? 0 : $plan['portal_charge'],
+                    'portal_charge' => $plan['portal_charge'],
                     'currency' => 'NGN',
                     'reference' => 'TUITION-' . Str::uuid(),
                     'status' => 'pending',

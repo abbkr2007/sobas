@@ -59,7 +59,8 @@ class TuitionPaymentTest extends TestCase
         $confirmation->update(['status' => 'success']);
         $this->get($dashboard)->assertOk()->assertSee('School Fees')
             ->assertSee('₦70,250.25')->assertSee('₦735.00')->assertSee('₦70,985.25')
-            ->assertSee('₦35,860.12')->assertSee('₦35,125.13')->assertSee($checkout)->assertSee($fullCheckout)
+            ->assertSee('₦35,860.12')->assertSee('₦35,860.13')->assertSee('Paystack adds its processing fee')
+            ->assertSee($checkout)->assertSee($fullCheckout)
             ->assertDontSee(route('tuition-payment.checkout', 2, false));
 
         DB::table('programme_tuition_fees')->insert(['programme' => 'Matric Arts', 'amount' => 5050000]);
@@ -119,19 +120,19 @@ class TuitionPaymentTest extends TestCase
         $this->post($fullCheckout)->assertRedirect($dashboard)->assertSessionHas('error');
         $this->post($secondCheckout)->assertRedirect('https://checkout.paystack.com/attempt-2');
         $secondPayment = $application->tuitionPayments()->where('instalment', 2)->firstOrFail();
-        $this->assertSame(4000000, $initialized[$secondPayment->reference]['amount']);
-        $this->assertSame(0, $secondPayment->portal_charge);
-        $this->assertArrayNotHasKey('split', $initialized[$secondPayment->reference]);
+        $this->assertSame(4073500, $initialized[$secondPayment->reference]['amount']);
+        $this->assertSame(73500, $secondPayment->portal_charge);
+        $this->assertSame([['subaccount' => 'ACCT_testCompany', 'share' => 73500]], $initialized[$secondPayment->reference]['split']['subaccounts']);
 
-        $verified[$secondPayment->reference] = ['status' => 'success', 'amount' => 4071067, 'fees' => 71067];
+        $verified[$secondPayment->reference] = ['status' => 'success', 'amount' => 4145686, 'fees' => 72186];
         $secondCallback = route('tuition-payment.callback', ['reference' => $secondPayment->reference], false);
         $this->get($secondCallback)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->get($secondCallback)->assertRedirect($dashboard)->assertSessionHas('success');
-        $this->assertSame(71067, $secondPayment->fresh()->paystack_surcharge);
+        $this->assertSame(72186, $secondPayment->fresh()->paystack_surcharge);
         $this->post($secondCheckout)->assertRedirect($dashboard)->assertSessionHas('success');
         $this->post(route('tuition-payment.checkout', 3, false))->assertNotFound();
         $this->assertCount(2, $initialized);
-        $this->assertSame(8073500, (int) $application->tuitionPayments()->where('status', 'success')->sum('amount'));
+        $this->assertSame(8147000, (int) $application->tuitionPayments()->where('status', 'success')->sum('amount'));
         $this->get($dashboard)->assertOk()->assertSee('School fees paid in full.')
             ->assertSee('Receipt for instalment 1')->assertSee('Receipt for instalment 2');
         $this->get(route('my-payment-history.index', ['type' => 'tuition'], false))->assertOk()
@@ -139,7 +140,7 @@ class TuitionPaymentTest extends TestCase
             ->assertSee(route('my-payment-history.receipt', ['tuition', $secondPayment->id]));
     }
 
-    public function test_full_payment_excludes_instalments_and_records_a_paystack_surcharge(): void
+    public function test_full_payment_excludes_instalments_and_records_the_paystack_fee(): void
     {
         Setting::setSetting('school_fee', 8000000, 'integer');
         config(['paystack.tuition_secret_key' => 'dedicated-tuition-test-key']);
@@ -229,11 +230,11 @@ class TuitionPaymentTest extends TestCase
         $verified = [];
         $this->fakePaystack($initialized, $verified);
 
-        $this->get(route('dashboard', [], false))->assertOk()->assertSee('₦50,500.01')->assertDontSee('₦735.00');
+        $this->get(route('dashboard', [], false))->assertOk()->assertSee('₦50,500.01')->assertSee('₦735.00');
         $this->post(route('tuition-payment.checkout', 2, false))->assertRedirect('https://checkout.paystack.com/attempt-1');
         $secondPayment = $application->tuitionPayments()->where('instalment', 2)->firstOrFail();
-        $this->assertSame(2525001, $initialized[$secondPayment->reference]['amount']);
-        $this->assertSame(0, $secondPayment->portal_charge);
+        $this->assertSame(2598501, $initialized[$secondPayment->reference]['amount']);
+        $this->assertSame(73500, $secondPayment->portal_charge);
     }
 
     public function test_an_unset_or_free_school_fee_never_starts_checkout(): void

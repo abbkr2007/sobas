@@ -25,7 +25,7 @@
             </div>
             @if ($tuitionPlan['portal_charge'] > 0)
                 <div>
-                    <dt>One-time portal charge</dt>
+                    <dt>Portal charge per payment</dt>
                     <dd>{{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['portal_charge']) }}</dd>
                 </div>
             @endif
@@ -47,9 +47,9 @@
 
         @if ($tuitionPlan['checkout'])
             @if (isset($tuitionPlan['checkout'][1]))
-                <p class="mb-2">If you pay in instalments, {{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amounts'][2]) }} will be due with the second payment.</p>
+                <p class="mb-2">If you pay in instalments, {{ \App\Services\ApplicantFees::formatNaira($tuitionPlan['amounts'][2]) }} will be due with the second payment, including its portal charge.</p>
             @endif
-            <p class="small mb-2">Paystack shows its processing fee on the checkout page.</p>
+            <p class="small mb-2">Paystack adds its processing fee to the amount due at checkout.</p>
             <div class="d-flex flex-wrap gap-2">
                 @foreach ($tuitionPlan['checkout'] as $option => $amount)
                     <form method="POST" action="{{ route('tuition-payment.checkout', $option) }}">

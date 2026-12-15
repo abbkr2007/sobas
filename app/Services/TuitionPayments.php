@@ -31,7 +31,7 @@ class TuitionPayments
             ->whereIn('status', ['success', 'pending'])->oldest('id')->get();
         $firstPayment = $payments->first();
         $amount = $firstPayment->tuition_amount ?? Setting::getSetting('school_fee');
-        $portalCharge = $firstPayment ? (int) $firstPayment->portal_charge : self::PORTAL_CHARGE;
+        $portalCharge = self::PORTAL_CHARGE;
         $paid = $payments->where('status', 'success')->keyBy('instalment');
         $pending = $payments->firstWhere('status', 'pending');
         $paidInFull = $paid->has(TuitionPayment::IN_FULL) || ($paid->has(1) && $paid->has(2));
@@ -43,7 +43,7 @@ class TuitionPayments
             $amounts = [
                 TuitionPayment::IN_FULL => $amount + $portalCharge,
                 1 => $firstHalf + $portalCharge,
-                2 => $amount - $firstHalf,
+                2 => $amount - $firstHalf + $portalCharge,
             ];
         }
 
