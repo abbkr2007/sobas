@@ -90,6 +90,7 @@ Route::get('/clear', function () {
         Route::get('/applicant/{id}', [ApplicantController::class, 'show'])->name('applicants.show');
         Route::get('/applicant/{id}/details', [ApplicantController::class, 'details'])->name('applicants.details');
         Route::post('/applicant/{id}/update-field', [ApplicantController::class, 'updateField'])->name('applicants.update-field');
+        Route::post('/applicants/admit-all', [ApplicantController::class, 'admitAllPending'])->name('applicants.admit-all');
         Route::post('/applicants/{id}/update-status', [ApplicantController::class, 'updateStatus'])->name('applicants.update-status');
         Route::get('/applicant/{id}/download-biodata', [ApplicantController::class, 'downloadBiodata'])->name('applicants.download-biodata');
         Route::view('/applicants/simple', 'applicants.simple')->name('applicants.simple');

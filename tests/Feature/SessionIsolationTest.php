@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Mail\ApplicantAdmittedMail;
 use App\Models\AcademicSession;
 use App\Models\AdminUser;
 use App\Models\Application;
@@ -10,6 +11,7 @@ use App\Models\User;
 use App\Services\AcademicSessionService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -92,6 +94,58 @@ class SessionIsolationTest extends TestCase
                 $this->get(route($page . '.index', [], false))->assertOk()->assertDontSee('yearFilter')->assertSee($selected->label);
             }
         }
+    }
+
+    public function test_bulk_admit_only_changes_pending_applications_in_the_selected_session(): void
+    {
+        Mail::fake();
+        $pendingOne = $this->applicant($this->current, 'Pending', '00101');
+        $pendingTwo = $this->applicant($this->current, 'Pending', '00102');
+        $alreadyAdmitted = $this->applicant($this->current, 'Admitted', '00103');
+        $confirmed = $this->applicant($this->current, 'Confirmed', '00104');
+        $otherSession = $this->applicant($this->previous, 'Pending', '00105');
+        $url = route('applicants.admit-all', [], false);
+
+        $this->get(route('applicants.index', [], false))->assertOk()
+            ->assertSee($this->current->label)->assertSee('Admit all pending');
+        $this->postJson($url, ['academic_session_id' => $this->current->id])
+            ->assertOk()->assertJsonPath('count', 2)
+            ->assertJsonPath('emails_sent', 2)->assertJsonPath('email_failures', 0);
+
+        $this->assertSame('Admitted', $pendingOne->fresh()->status);
+        $this->assertSame('Admitted', $pendingTwo->fresh()->status);
+        $this->assertSame('Admitted', $alreadyAdmitted->fresh()->status);
+        $this->assertSame('Confirmed', $confirmed->fresh()->status);
+        $this->assertSame('Pending', $otherSession->fresh()->status);
+        Mail::assertSent(ApplicantAdmittedMail::class, 2);
+        Mail::assertSent(ApplicantAdmittedMail::class, function ($mail) use ($pendingOne) {
+            return $mail->application->id === $pendingOne->id;
+        });
+        Mail::assertSent(ApplicantAdmittedMail::class, function ($mail) use ($pendingTwo) {
+            return $mail->application->id === $pendingTwo->id;
+        });
+
+        Setting::setSetting('viewing_academic_session_id', $this->previous->id, 'integer');
+        $this->postJson($url, ['academic_session_id' => $this->current->id])->assertStatus(409);
+        $this->assertSame('Pending', $otherSession->fresh()->status);
+    }
+
+    public function test_bulk_admit_reports_missing_applicant_email(): void
+    {
+        Mail::fake();
+        $applicant = $this->applicant($this->current, 'Pending', '00106');
+        $applicant->update(['email' => null]);
+
+        $this->postJson(route('applicants.admit-all', [], false), [
+            'academic_session_id' => $this->current->id,
+        ])->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('emails_sent', 0)
+            ->assertJsonPath('email_failures', 1)
+            ->assertJsonPath('message', '1 pending application admitted; 0 admission emails sent. 1 email failed; check the application logs.');
+
+        $this->assertSame('Admitted', $applicant->fresh()->status);
+        Mail::assertNothingSent();
     }
 
     public function test_dashboard_and_users_switch_without_changing_registration(): void

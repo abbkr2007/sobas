@@ -292,6 +292,8 @@ class AdminMenuAccessTest extends TestCase
 
         $this->actingAs($staff, 'admin')->getJson('/applicant/' . $application->id . '/details')->assertOk();
         $this->postJson('/applicants/' . $application->id . '/update-status', ['status' => 'Admitted'])->assertOk();
+        $this->postJson('/applicants/admit-all', ['academic_session_id' => $this->session->id])
+            ->assertOk()->assertJsonPath('count', 0);
         $this->getJson('/applicant/' . $application->id . '/details')->assertNotFound();
         $this->get('/applications/' . $application->id . '/acknowledgment')->assertForbidden();
         $this->postJson('/admissions/' . $application->id . '/confirm')->assertForbidden();

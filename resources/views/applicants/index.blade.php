@@ -28,6 +28,16 @@
                     <span class="d-none d-sm-inline">Export CSV</span>
                     <span class="d-sm-none">Export</span>
                 </a>
+                @if($viewingSession)
+                    <button
+                        type="button"
+                        id="admitAllPending"
+                        class="btn btn-warning btn-sm text-nowrap"
+                        data-session-id="{{ $viewingSession->id }}"
+                        data-session-label="{{ $viewingSession->label }}">
+                        <i class="fas fa-check-double me-1"></i>Admit all pending
+                    </button>
+                @endif
             </div>
         </div>
         
@@ -371,6 +381,38 @@
                         }
                     });
                 }
+            });
+
+            $('#admitAllPending').on('click', function() {
+                const button = $(this);
+                const sessionId = button.data('session-id');
+                const sessionLabel = button.data('session-label');
+                if (!confirm(`Admit every pending application in the ${sessionLabel} session and send each applicant an admission email? This includes all programmes, regardless of the current filter.`)) {
+                    return;
+                }
+
+                button.prop('disabled', true);
+                $.ajax({
+                    url: '{{ route('applicants.admit-all') }}',
+                    type: 'POST',
+                    data: {
+                        academic_session_id: sessionId,
+                        _token: '{{ csrf_token() }}'
+                    },
+                    success: function(response) {
+                        alert(response.message);
+                        table.ajax.reload();
+                    },
+                    error: function(xhr) {
+                        const message = xhr.responseJSON && xhr.responseJSON.message
+                            ? xhr.responseJSON.message
+                            : 'Unable to admit the pending applications. Please try again.';
+                        alert(message);
+                    },
+                    complete: function() {
+                        button.prop('disabled', false);
+                    }
+                });
             });
         });
     </script>

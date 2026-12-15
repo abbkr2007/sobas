@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\ApplicantAdmittedMail;
 use App\Models\Application;
 use App\Services\AcademicSessionService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -10,6 +11,7 @@ use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use App\Services\ConfirmedApplicantPhoto;
 use App\Services\ConfirmationNumber;
 use Illuminate\Validation\Rule;
@@ -1196,6 +1198,73 @@ HTML;
                 'message' => 'Failed to update status'
             ], 500);
         }
+    }
+
+    public function admitAllPending(Request $request)
+    {
+        $data = $request->validate([
+            'academic_session_id' => ['required', 'integer', 'exists:academic_sessions,id'],
+        ]);
+        $session = app(AcademicSessionService::class)->viewing();
+        abort_unless($session && (int) $session->id === (int) $data['academic_session_id'], 409, 'The viewing session changed. Reload this page.');
+
+        $applications = DB::transaction(function () use ($session) {
+            $applications = Application::where('academic_session_id', $session->id)
+                ->where('status', 'Pending')
+                ->lockForUpdate()
+                ->get();
+
+            if ($applications->isNotEmpty()) {
+                Application::whereIn('id', $applications->modelKeys())
+                    ->update(['status' => 'Admitted']);
+                $applications->each(function ($application) {
+                    $application->status = 'Admitted';
+                });
+            }
+
+            return $applications;
+        });
+        $count = $applications->count();
+
+        $emailsSent = 0;
+        $emailFailures = 0;
+        foreach ($applications as $application) {
+            if (blank($application->email)) {
+                Log::warning('Bulk admission email skipped because the application has no email address.', [
+                    'application_id' => $application->id,
+                ]);
+                $emailFailures++;
+                continue;
+            }
+
+            try {
+                Mail::to($application->email)->send(new ApplicantAdmittedMail($application));
+                $emailsSent++;
+            } catch (\Throwable $exception) {
+                report($exception);
+                Log::error('Bulk admission email failed.', [
+                    'application_id' => $application->id,
+                    'exception' => get_class($exception),
+                ]);
+                $emailFailures++;
+            }
+        }
+
+        $message = $count === 0
+            ? 'No pending applications were found in this session.'
+            : $count . ' pending application' . ($count === 1 ? '' : 's') . ' admitted; '
+                . $emailsSent . ' admission email' . ($emailsSent === 1 ? '' : 's') . ' sent.'
+                . ($emailFailures
+                    ? ' ' . $emailFailures . ' email' . ($emailFailures === 1 ? '' : 's') . ' failed; check the application logs.'
+                    : '');
+
+        return response()->json([
+            'success' => true,
+            'count' => $count,
+            'emails_sent' => $emailsSent,
+            'email_failures' => $emailFailures,
+            'message' => $message,
+        ]);
     }
 
     public function exportConfirmations(Request $request)
