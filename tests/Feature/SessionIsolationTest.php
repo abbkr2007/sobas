@@ -107,7 +107,9 @@ class SessionIsolationTest extends TestCase
         $url = route('applicants.admit-all', [], false);
 
         $this->get(route('applicants.index', [], false))->assertOk()
-            ->assertSee($this->current->label)->assertSee('Admit all pending');
+            ->assertSee($this->current->label)->assertSee('Admit all pending')
+            ->assertSee('aria-expanded="false" aria-controls="enrollment-menu-portal"', false)
+            ->assertDontSee('portal-nav__nested show', false);
         $this->postJson($url, ['academic_session_id' => $this->current->id])
             ->assertOk()->assertJsonPath('count', 2)
             ->assertJsonPath('emails_sent', 2)->assertJsonPath('email_failures', 0);

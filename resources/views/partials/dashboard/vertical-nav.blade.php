@@ -51,7 +51,7 @@
                 $menuActive = collect($children)->contains(function ($child) {
                     return request()->routeIs(...$child['match']);
                 });
-                $expanded = $portalNavigation || $menuActive;
+                $expanded = false;
             @endphp
             @continue(!$children)
 
@@ -90,3 +90,22 @@
         </li>
     @endif
 </ul>
+
+<script>
+    (() => {
+        const nav = document.getElementById(@json('sidebar-' . $navigationContext));
+
+        nav.addEventListener('show.bs.collapse', (event) => {
+            nav.querySelectorAll('.portal-nav__nested.show').forEach((openSubmenu) => {
+                if (openSubmenu === event.target) {
+                    return;
+                }
+
+                const collapse = bootstrap.Collapse.getInstance(openSubmenu);
+                if (collapse) {
+                    collapse.hide();
+                }
+            });
+        });
+    })();
+</script>
