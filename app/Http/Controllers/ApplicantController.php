@@ -5,13 +5,16 @@ namespace App\Http\Controllers;
 use App\Mail\ApplicantAdmittedMail;
 use App\Models\Application;
 use App\Services\AcademicSessionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
+use Yajra\DataTables\EloquentDataTable;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use App\Services\ConfirmedApplicantPhoto;
 use App\Services\ConfirmationNumber;
 use Illuminate\Validation\Rule;
@@ -84,6 +87,28 @@ class ApplicantController extends Controller
         return $query;
     }
 
+    private function applicantDataTable(Builder $applications): EloquentDataTable
+    {
+        return DataTables::eloquent($applications)
+            ->addIndexColumn()
+            ->addColumn('full_name', function (Application $applicant) {
+                $names = [];
+                foreach ([$applicant->firstname, $applicant->middlename, $applicant->surname] as $name) {
+                    if ($name) {
+                        $names[] = ucfirst(strtolower($name));
+                    }
+                }
+
+                return $names ? implode(' ', $names) : 'N/A';
+            })
+            ->filterColumn('full_name', function (Builder $query, string $keyword): void {
+                $pattern = '%' . mb_strtolower($keyword) . '%';
+                $query->whereRaw('LOWER(firstname) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(middlename) LIKE ?', [$pattern])
+                    ->orWhereRaw('LOWER(surname) LIKE ?', [$pattern]);
+            });
+    }
+
     public function index(Request $request)
     {
         $viewingSession = app(AcademicSessionService::class)->viewing();
@@ -99,15 +124,7 @@ class ApplicantController extends Controller
                 // Debug: Check if we have data
                 Log::info('Pending Applicants count: ' . $applicants->count());
                 
-                return DataTables::of($applicants)
-                ->addIndexColumn()
-                ->addColumn('full_name', function ($row) {
-                    $names = [];
-                    if ($row->firstname) $names[] = ucfirst(strtolower($row->firstname));
-                    if ($row->middlename) $names[] = ucfirst(strtolower($row->middlename));
-                    if ($row->surname) $names[] = ucfirst(strtolower($row->surname));
-                    return count($names) > 0 ? implode(' ', $names) : 'N/A';
-                })
+                return $this->applicantDataTable($applicants)
                 ->addColumn('status', function ($row) {
                     $status = $row->status ?? 'Pending';
                     $formattedStatus = ucfirst(strtolower($status));
@@ -159,15 +176,7 @@ class ApplicantController extends Controller
                 
                 Log::info('Admitted Applicants count: ' . $admissions->count());
                 
-                return DataTables::of($admissions)
-                ->addIndexColumn()
-                ->addColumn('full_name', function ($row) {
-                    $names = [];
-                    if ($row->firstname) $names[] = ucfirst(strtolower($row->firstname));
-                    if ($row->middlename) $names[] = ucfirst(strtolower($row->middlename));
-                    if ($row->surname) $names[] = ucfirst(strtolower($row->surname));
-                    return count($names) > 0 ? implode(' ', $names) : 'N/A';
-                })
+                return $this->applicantDataTable($admissions)
                 ->addColumn('status', function ($row) {
                     $status = $row->status ?? 'Admitted';
                     $formattedStatus = ucfirst(strtolower($status));
@@ -241,15 +250,7 @@ class ApplicantController extends Controller
                 
                 Log::info('Confirmed Applicants count: ' . $confirmations->count());
                 
-                return DataTables::of($confirmations)
-                ->addIndexColumn()
-                ->addColumn('full_name', function ($row) {
-                    $names = [];
-                    if ($row->firstname) $names[] = ucfirst(strtolower($row->firstname));
-                    if ($row->middlename) $names[] = ucfirst(strtolower($row->middlename));
-                    if ($row->surname) $names[] = ucfirst(strtolower($row->surname));
-                    return count($names) > 0 ? implode(' ', $names) : 'N/A';
-                })
+                return $this->applicantDataTable($confirmations)
                 ->addColumn('status', function ($row) {
                     $status = $row->status ?? 'Confirmed';
                     $formattedStatus = ucfirst(strtolower($status));
@@ -660,6 +661,39 @@ class ApplicantController extends Controller
         }
     }
 
+    private function academicSessionDetails($applicant): array
+    {
+        $startYear = null;
+        $endYear = null;
+
+        if (Schema::hasTable('academic_sessions')) {
+            if (isset($applicant->academic_session_id) && $applicant->academic_session_id) {
+                $session = $applicant->academicSession()->first();
+                if ($session) {
+                    $startYear = (int) $session->start_year;
+                    $endYear = (int) $session->end_year;
+                }
+            }
+
+            if (!$startYear) {
+                $session = app(AcademicSessionService::class)->current();
+                if ($session) {
+                    $startYear = (int) $session->start_year;
+                    $endYear = (int) $session->end_year;
+                }
+            }
+        }
+
+        if (!$startYear) {
+            $startYear = (int) now()->format('Y');
+        }
+        if (!$endYear) {
+            $endYear = $startYear + 1;
+        }
+
+        return [$startYear . '/' . $endYear, (string) $endYear];
+    }
+
     private function generateAdmissionLetterPDF($applicant, $fullName, $confirmationNumber = null, $backUrl = null)
     {
         // Get dynamic data from applicant
@@ -667,6 +701,7 @@ class ApplicantController extends Controller
         $studentName = strtoupper($fullName);
         $programme = strtoupper($applicant->application_type ?? 'N/A');
         $applicationId = $confirmationNumber ?? $applicant->application_id ?? 'N/A';
+        [$academicSessionLabel, $utmeYear] = $this->academicSessionDetails($applicant);
         $backButton = $backUrl
             ? '<a class="print-btn back-btn" href="' . e($backUrl) . '">Back</a>'
             : '';
@@ -1002,7 +1037,7 @@ class ApplicantController extends Controller
         </div>
         <div class="content">
             <div class="document-title">
-                2025/2026 SESSION CONFIRMATION OF ADMISSION
+                {$academicSessionLabel} SESSION CONFIRMATION OF ADMISSION
             </div>
             <div class="date-section">
                 Date: {$currentDate}
@@ -1013,7 +1048,7 @@ class ApplicantController extends Controller
                 </div>
             </div>
             <p style="text-align: justify; margin: 10px 0;">
-                <strong>This is to confirm that the above named has been offered Provisional admission into the School of Basic and Advanced Studies, Usmanu Danfodiyo University, Sokoto for the 2025/2026 Academic Session.</strong>
+                <strong>This is to confirm that the above named has been offered Provisional admission into the School of Basic and Advanced Studies, Usmanu Danfodiyo University, Sokoto for the {$academicSessionLabel} Academic Session.</strong>
             </p>
             <div class="admission-details">
                 <div class="program-info">
@@ -1032,7 +1067,7 @@ class ApplicantController extends Controller
                 Relevant Departments, where applicable, are requested to note and register the Candidate accordingly subject to the candidate's acceptance of the undertaking below:
             </p>
             <div class="important-note">
-                Please note that your admission into the University will be subject to passing the School's examination and obtaining the University's minimum cut off marks from 2026 JAMB UTME. You will also be required to obtain a minimum of 75% attendance of lessons in all the subjects to be allowed to write examinations.
+                Please note that your admission into the University will be subject to passing the School's examination and obtaining the University's minimum cut off marks from {$utmeYear} JAMB UTME. You will also be required to obtain a minimum of 75% attendance of lessons in all the subjects to be allowed to write examinations.
             </div>
             <div class="undertaking-section">
                 <div class="undertaking-title">UNDERTAKING</div>

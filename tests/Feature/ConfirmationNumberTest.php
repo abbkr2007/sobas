@@ -83,6 +83,9 @@ class ConfirmationNumberTest extends TestCase
         $html = $confirmation->invoke($controller, $applicant, 'Test Student')->getContent();
         $this->assertSame(2, substr_count($html, '2610001'));
         $this->assertStringNotContainsString('MAT2500123', $html);
+        $this->assertStringContainsString('2026/2027 SESSION CONFIRMATION OF ADMISSION', $html);
+        $this->assertStringContainsString('2027 JAMB UTME', $html);
+        $this->assertStringNotContainsString('2025/2026', $html);
 
         $admission = new \ReflectionMethod($controller, 'generateAdmissionLetterPDF');
         $admission->setAccessible(true);

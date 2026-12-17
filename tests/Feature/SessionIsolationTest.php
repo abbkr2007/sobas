@@ -104,6 +104,34 @@ class SessionIsolationTest extends TestCase
         }
     }
 
+    public function test_enrollment_lists_search_by_applicant_name(): void
+    {
+        $params = [
+            'fee_status' => 'unpaid',
+            'search' => ['value' => 'bELLo MAR'],
+            'columns' => [
+                ['data' => 'application_id', 'name' => 'application_id', 'searchable' => 'true'],
+                ['data' => 'full_name', 'name' => 'full_name', 'searchable' => 'true'],
+            ],
+        ];
+
+        foreach (['applicants' => 'Pending', 'admissions' => 'Admitted', 'confirmations' => 'Confirmed'] as $page => $status) {
+            $serial = (string) (100 + strlen($page));
+            $match = $this->applicant($this->current, $status, $serial);
+            $match->update(['firstname' => 'Maryam', 'surname' => 'Bello']);
+            $previous = $this->applicant($this->previous, $status, $serial);
+            $previous->update(['firstname' => 'Maryam', 'surname' => 'Bello']);
+            $other = $this->applicant($this->current, $status, '2' . $serial);
+            $other->update(['firstname' => 'Maryam', 'surname' => 'Yusuf']);
+
+            $this->getJson(route($page . '.index', $params, false), ['X-Requested-With' => 'XMLHttpRequest'])
+                ->assertOk()
+                ->assertJsonPath('recordsTotal', 2)
+                ->assertJsonPath('recordsFiltered', 1)
+                ->assertJsonPath('data.0.application_id', $match->application_id);
+        }
+    }
+
     public function test_bulk_admit_only_changes_pending_applications_in_the_selected_session(): void
     {
         Mail::fake();
