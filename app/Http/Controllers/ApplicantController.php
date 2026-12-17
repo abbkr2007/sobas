@@ -21,6 +21,7 @@ use Illuminate\Validation\Rule;
 
 class ApplicantController extends Controller
 {
+    private const APPLICATION_STATUSES = ['Pending', 'Admitted', 'Confirmed'];
     private const FEE_STATUS_LABELS = ['paid' => 'Paid', 'unpaid' => 'Not Paid'];
 
     private function sessionApplications(?string $status = null)
@@ -46,20 +47,46 @@ class ApplicantController extends Controller
     {
         $status = $request->input('fee_status');
 
-        return is_string($status) && isset(self::FEE_STATUS_LABELS[$status]) ? $status : 'paid';
+        return is_string($status) && isset(self::FEE_STATUS_LABELS[$status]) ? $status : 'all';
     }
 
-    private function filteredAdmissions(?string $programme, string $feeStatus)
+    private function selectedApplicationStatus(Request $request): ?string
     {
-        $admissions = $this->sessionApplications()->where('status', 'Admitted');
-        $this->applyProgrammeFilter($admissions, $programme);
+        if (!$request->user()->isFullAdmin()) {
+            return 'Pending';
+        }
 
-        return $admissions->whereExists(function ($query) {
-            $query->selectRaw('1')
-                ->from('confirmation_fee_payments')
-                ->whereColumn('confirmation_fee_payments.application_id', 'applications.id')
-                ->where('confirmation_fee_payments.status', 'success');
-        }, 'and', $feeStatus === 'unpaid');
+        $status = $request->input('status');
+
+        return in_array($status, self::APPLICATION_STATUSES, true) ? $status : null;
+    }
+
+    private function filteredApplications(?string $programme, ?string $status): Builder
+    {
+        $applications = $this->sessionApplications();
+        if ($status !== null) {
+            $applications->where('status', $status);
+        }
+
+        return $this->applyProgrammeFilter($applications, $programme);
+    }
+
+    private function filteredAdmissions(?string $programme, string $feeStatus, array $columns = ['applications.*']): Builder
+    {
+        $admissions = $this->filteredApplications($programme, 'Admitted')
+            ->select($columns)
+            ->withExists(['paidConfirmationFees as confirmation_fee_paid']);
+
+        return match ($feeStatus) {
+            'paid' => $admissions->whereHas('paidConfirmationFees'),
+            'unpaid' => $admissions->whereDoesntHave('paidConfirmationFees'),
+            default => $admissions,
+        };
+    }
+
+    private function confirmationFeeLabel(Application $application): string
+    {
+        return self::FEE_STATUS_LABELS[$application->confirmation_fee_paid ? 'paid' : 'unpaid'];
     }
 
     private function availableProgrammes(?string $status = null)
@@ -91,6 +118,7 @@ class ApplicantController extends Controller
     {
         return DataTables::eloquent($applications)
             ->addIndexColumn()
+            ->orderColumn('application_id', 'applications.application_id $1, applications.id $1')
             ->addColumn('full_name', function (Application $applicant) {
                 $names = [];
                 foreach ([$applicant->firstname, $applicant->middlename, $applicant->surname] as $name) {
@@ -111,38 +139,34 @@ class ApplicantController extends Controller
 
     public function index(Request $request)
     {
-        $viewingSession = app(AcademicSessionService::class)->viewing();
-        $availableProgrammes = $this->availableProgrammes('Pending');
         $selectedProgramme = $this->selectedProgramme($request);
+        $selectedStatus = $this->selectedApplicationStatus($request);
 
         if ($request->ajax()) {
             try {
-                $applicants = $this->sessionApplications()->select(['id', 'application_id', 'surname', 'firstname', 'middlename', 'application_type', 'gender', 'state', 'lga', 'status', 'created_at'])
-                                ->where('status', 'Pending');
-                $this->applyProgrammeFilter($applicants, $selectedProgramme);
-                
-                // Debug: Check if we have data
-                Log::info('Pending Applicants count: ' . $applicants->count());
+                $applicants = $this->filteredApplications($selectedProgramme, $selectedStatus)
+                    ->select(['id', 'application_id', 'surname', 'firstname', 'middlename', 'application_type', 'gender', 'state', 'lga', 'status', 'created_at']);
                 
                 return $this->applicantDataTable($applicants)
-                ->addColumn('status', function ($row) {
+                ->editColumn('status', function ($row) {
                     $status = $row->status ?? 'Pending';
                     $formattedStatus = ucfirst(strtolower($status));
                     $badgeClass = match($status) {
-                        'Admitted' => 'bg-success', 
+                        'Admitted' => 'bg-success',
+                        'Confirmed' => 'bg-info',
                         'Pending' => 'bg-warning',
-                        default => 'bg-warning'
+                        default => 'bg-secondary',
                     };
-                    return '<span class="badge ' . $badgeClass . '">' . $formattedStatus . '</span>';
+                    return '<span class="badge ' . $badgeClass . '">' . e($formattedStatus) . '</span>';
                 })
                 ->addColumn('actions', function ($row) {
                     $actions = '<div class="table-actions">';
                     $actions .= '<a href="' . route('applicants.show', $row->id) . '" class="btn btn-sm btn-outline-primary" title="View Details"><i class="fas fa-eye" style="font-size: 12px;"></i></a>';
-                    
-                    $actions .= ' <button class="btn btn-sm btn-success update-status" data-id="' . $row->id . '" title="Mark as Admitted"><i class="fas fa-check" style="font-size: 12px;"></i></button>';
-                    $actions .= '</div>';
-                    
-                    return $actions;
+                    if ($row->status === 'Pending') {
+                        $actions .= ' <button class="btn btn-sm btn-success update-status" data-id="' . $row->id . '" title="Mark as Admitted"><i class="fas fa-check" style="font-size: 12px;"></i></button>';
+                    }
+
+                    return $actions . '</div>';
                 })
                 ->editColumn('application_type', function ($row) {
                     return $row->programme_name ?? '';
@@ -156,9 +180,11 @@ class ApplicantController extends Controller
         }
 
         return view('applicants.index', [
-            'viewingSession' => $viewingSession,
+            'viewingSession' => app(AcademicSessionService::class)->viewing(),
             'selectedProgramme' => $selectedProgramme,
-            'availableProgrammes' => $availableProgrammes,
+            'availableProgrammes' => $this->availableProgrammes($request->user()->isFullAdmin() ? null : 'Pending'),
+            'selectedStatus' => $selectedStatus,
+            'applicationStatuses' => self::APPLICATION_STATUSES,
         ]);
     }
 
@@ -171,8 +197,9 @@ class ApplicantController extends Controller
 
         if ($request->ajax()) {
             try {
-                $admissions = $this->filteredAdmissions($selectedProgramme, $feeStatus)
-                    ->select(['id', 'application_id', 'surname', 'firstname', 'middlename', 'application_type', 'gender', 'state', 'lga', 'status', 'created_at']);
+                $admissions = $this->filteredAdmissions($selectedProgramme, $feeStatus, [
+                    'id', 'application_id', 'surname', 'firstname', 'middlename', 'application_type', 'gender', 'state', 'lga', 'status', 'created_at',
+                ]);
                 
                 Log::info('Admitted Applicants count: ' . $admissions->count());
                 
@@ -183,11 +210,9 @@ class ApplicantController extends Controller
                     $badgeClass = 'bg-success';
                     return '<span class="badge ' . $badgeClass . '">' . $formattedStatus . '</span>';
                 })
-                ->addColumn('confirmation_fee_status', function () use ($feeStatus) {
-                    return self::FEE_STATUS_LABELS[$feeStatus];
-                })
-                ->addColumn('actions', function ($row) use ($feeStatus) {
-                    if ($feeStatus !== 'paid') {
+                ->addColumn('confirmation_fee_status', fn (Application $row) => $this->confirmationFeeLabel($row))
+                ->addColumn('actions', function ($row) {
+                    if (!$row->confirmation_fee_paid) {
                         return '';
                     }
 
@@ -305,10 +330,8 @@ class ApplicantController extends Controller
         try {
             $viewingSession = app(AcademicSessionService::class)->viewing();
             $selectedProgramme = $this->selectedProgramme($request);
-            // Get all applications with all fields
-            $applications = $this->sessionApplications()->where('status', 'Pending');
-            $this->applyProgrammeFilter($applications, $selectedProgramme);
-            $applications = $applications->get();
+            $selectedStatus = $this->selectedApplicationStatus($request);
+            $applications = $this->filteredApplications($selectedProgramme, $selectedStatus)->get();
 
             // Define the CSV headers
             $headers = [
@@ -318,7 +341,7 @@ class ApplicantController extends Controller
                 'photo', 'schools', 'first_exam_type', 'first_exam_year', 'first_exam_number', 
                 'first_center_number', 'first_subjects', 'first_grades', 'second_exam_type', 
                 'second_exam_year', 'second_exam_number', 'second_center_number', 'second_subjects', 
-                'second_grades', 'created_at', 'updated_at'
+                'second_grades', 'created_at', 'updated_at', 'status'
             ];
 
             // Generate filename with current date
@@ -387,7 +410,6 @@ class ApplicantController extends Controller
             $viewingSession = app(AcademicSessionService::class)->viewing();
             $selectedProgramme = $this->selectedProgramme($request);
             $feeStatus = $this->selectedFeeStatus($request);
-            $feeStatusLabel = self::FEE_STATUS_LABELS[$feeStatus];
             $applications = $this->filteredAdmissions($selectedProgramme, $feeStatus)->get();
 
             // Define the CSV headers
@@ -414,7 +436,7 @@ class ApplicantController extends Controller
             ];
 
             // Create a callback function for the response
-            $callback = function() use ($applications, $headers, $feeStatusLabel) {
+            $callback = function() use ($applications, $headers) {
                 $file = fopen('php://output', 'w');
                 
                 // Add headers to CSV
@@ -427,7 +449,7 @@ class ApplicantController extends Controller
                         $row = [];
                         foreach ($headers as $header) {
                             if ($header === 'confirmation_fee_status') {
-                                $row[] = $feeStatusLabel;
+                                $row[] = $this->confirmationFeeLabel($application);
                                 continue;
                             }
                             $value = $application->$header ?? '';
