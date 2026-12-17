@@ -1,0 +1,58 @@
+body #portal-content table,
+body .list-table-scroll table {
+    font-family: var(--portal-font, system-ui, -apple-system, "Segoe UI", sans-serif);
+    font-size: 13px;
+}
+
+body #portal-content table thead th,
+body .list-table-scroll table thead th {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+body #portal-content .dataTables_wrapper,
+body .list-table-scroll .dataTables_wrapper {
+    font-family: var(--portal-font, system-ui, -apple-system, "Segoe UI", sans-serif);
+    font-size: 13px;
+}
+
+body #portal-content .dataTables_wrapper :is(.dataTables_info, .dataTables_length, .dataTables_filter),
+body .list-table-scroll .dataTables_wrapper :is(.dataTables_info, .dataTables_length, .dataTables_filter) {
+    font-size: 12px;
+}
+
+body .dataTables_wrapper :is(.paginate_button, .page-link),
+body .pagination .page-link {
+    font-family: var(--portal-font, system-ui, -apple-system, "Segoe UI", sans-serif);
+    font-size: 13px;
+    line-height: 1.25;
+}
+
+body .dataTables_wrapper .paginate_button:not(.page-item) {
+    padding: .35rem .65rem;
+}
+
+body .pagination {
+    gap: 4px;
+}
+
+body .pagination .page-link {
+    display: flex;
+    min-width: 34px;
+    min-height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: .35rem .65rem;
+    border-radius: 6px;
+    color: var(--portal-accent, #1e7e34);
+}
+
+body .pagination .page-item.active .page-link {
+    border-color: var(--portal-accent, #1e7e34);
+    background-color: var(--portal-accent, #1e7e34);
+    color: #fff;
+}
+
+body .pagination .page-item.disabled .page-link {
+    color: var(--portal-muted, #4f6455);
+}

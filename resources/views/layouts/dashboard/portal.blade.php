@@ -16,6 +16,7 @@
     <title>{{ $title }} | SOBAS Admissions</title>
     @include('partials.dashboard._head', ['themeColor' => '#ffffff'])
     <link rel="stylesheet" href="{{ asset('css/dashboard-refresh.css?v=8') }}">
+    <link rel="stylesheet" href="{{ asset('css/list-tables.css?v=1') }}">
     @stack('head')
 </head>
 <body>
