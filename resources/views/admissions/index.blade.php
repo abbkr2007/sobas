@@ -47,7 +47,6 @@
                         <th class="text-nowrap">Programme offered</th>
                         <th class="text-nowrap">Gender</th>
                         <th class="text-nowrap">State / LGA</th>
-                        <th class="text-nowrap">Confirmation Fee</th>
                         <th class="text-nowrap">Actions</th>
                     </tr>
                 </thead>
@@ -360,7 +359,6 @@
                             return [row.state, row.lga].filter(Boolean).join(' / ');
                         }
                     },
-                    { data: 'confirmation_fee_status', name: 'confirmation_fee_status', orderable: false },
                     { data: 'actions', name: 'actions', orderable: false }
                 ],
                 order: [[0, 'desc']]

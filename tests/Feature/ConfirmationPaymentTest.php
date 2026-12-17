@@ -208,7 +208,7 @@ class ConfirmationPaymentTest extends TestCase
 
         $this->get('/admissions')->assertOk()->assertViewHas('feeStatus', 'all')
             ->assertSee('All admitted applicants')
-            ->assertSee('Confirmation Fee</th>', false)
+            ->assertDontSee('Confirmation Fee</th>', false)
             ->assertSee('Confirmation Fee Paid')->assertSee('Confirmation Fee Not Paid');
 
         $headers = ['X-Requested-With' => 'XMLHttpRequest'];

@@ -31,6 +31,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead>
                         <tr>
+                            <th scope="col" class="text-nowrap">S/N</th>
                             <th scope="col">Student Name</th>
                             <th scope="col" class="text-nowrap">Application Number</th>
                             <th scope="col" class="text-nowrap">Confirmation Number</th>
@@ -41,6 +42,7 @@
                     <tbody>
                         @forelse($students as $student)
                             <tr>
+                                <td>{{ ($students->firstItem() ?? 0) + $loop->index }}</td>
                                 <th scope="row">{{ implode(' ', array_filter([$student->firstname, $student->middlename, $student->surname])) }}</th>
                                 <td>{{ $student->application_id }}</td>
                                 <td>{{ $student->confirmation_number ?? '—' }}</td>
@@ -53,7 +55,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-muted">No confirmed students found.</td>
+                                <td colspan="6" class="text-muted">No confirmed students found.</td>
                             </tr>
                         @endforelse
                     </tbody>

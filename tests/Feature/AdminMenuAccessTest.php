@@ -327,6 +327,8 @@ class AdminMenuAccessTest extends TestCase
         $studentNumber = $admitted->fresh()->confirmation_number;
         $this->assertNotEmpty($studentNumber);
         $this->get('/student-id-cards?search=' . $studentNumber)->assertOk()
+            ->assertSee('S/N')
+            ->assertSee('<td>1</td>', false)
             ->assertSee($admitted->application_id)->assertSee($studentNumber)
             ->assertDontSee($pending->application_id)->assertDontSee($oldStudent->application_id);
         $this->get($printUrl)->assertOk()
@@ -346,6 +348,19 @@ class AdminMenuAccessTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->actingAs($applicant, 'web')->get('/student-id-cards')->assertForbidden();
         $this->get(route('student-id-cards.print', $oldStudent->id, false))->assertForbidden();
+    }
+
+    public function test_student_id_card_serial_numbers_continue_across_pages(): void
+    {
+        for ($index = 0; $index < 26; $index++) {
+            $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
+            $this->createApplicantRecord($applicant, 'Confirmed');
+        }
+
+        $this->actingAs($this->fullAdmin, 'admin')
+            ->get('/student-id-cards?page=2')
+            ->assertOk()
+            ->assertSee('<td>26</td>', false);
     }
 
     private function createApplicantRecord(User $applicant, string $status = 'Pending'): Application
