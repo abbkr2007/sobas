@@ -22,8 +22,16 @@
                             </option>
                         @endforeach
                     </select>
+                    @if(auth()->user()->isFullAdmin())
+                        <select name="status" id="statusFilter" class="form-select form-select-sm" aria-label="Application status">
+                            <option value="" {{ $selectedStatus === null ? 'selected' : '' }}>All statuses</option>
+                            @foreach($applicationStatuses as $status)
+                                <option value="{{ $status }}" {{ $selectedStatus === $status ? 'selected' : '' }}>{{ $status }}</option>
+                            @endforeach
+                        </select>
+                    @endif
                 </form>
-                <a href="{{ route('applicants.export', ['programme' => $selectedProgramme]) }}" id="exportCsv" class="btn btn-success btn-sm text-nowrap">
+                <a href="{{ route('applicants.export', ['programme' => $selectedProgramme, 'status' => $selectedStatus]) }}" id="exportCsv" class="btn btn-success btn-sm text-nowrap">
                     <i class="fas fa-download me-1 me-md-2"></i>
                     <span class="d-none d-sm-inline">Export CSV</span>
                     <span class="d-sm-none">Export</span>
@@ -50,6 +58,7 @@
                         <th class="text-nowrap">Matric Number</th>
                         <th class="text-nowrap">Full Name</th>
                         <th class="text-nowrap">Programme</th>
+                        <th class="text-nowrap">Status</th>
                         <th class="text-nowrap">Gender</th>
                         <th class="text-nowrap">State / LGA</th>
                         <th class="text-nowrap">Actions</th>
@@ -116,8 +125,8 @@
             text-align: center !important;
         }
 
-        .custom-table th:nth-child(7),
-        .custom-table td:nth-child(7) {
+        .custom-table th:nth-child(8),
+        .custom-table td:nth-child(8) {
             position: sticky;
             right: 0;
             z-index: 3;
@@ -127,7 +136,7 @@
             box-shadow: -5px 0 8px -8px rgba(0, 0, 0, 0.7);
         }
 
-        .custom-table thead th:nth-child(7) {
+        .custom-table thead th:nth-child(8) {
             z-index: 4;
             background: #28a745;
         }
@@ -309,6 +318,7 @@
                     url: '{{ route('applicants.index') }}',
                     data: function(data) {
                         data.programme = $('#programmeFilter').val();
+                        data.status = $('#statusFilter').length ? $('#statusFilter').val() : '';
                     }
                 },
                 columns: [
@@ -316,6 +326,7 @@
                     { data: 'application_id', name: 'application_id' },
                     { data: 'full_name', name: 'full_name' },
                     { data: 'application_type', name: 'application_type' },
+                    { data: 'status', name: 'status', orderable: false },
                     {
                         data: 'gender',
                         name: 'gender',
@@ -341,12 +352,13 @@
 
             function updateExportLink() {
                 const params = new URLSearchParams({
-                    programme: $('#programmeFilter').val() || ''
+                    programme: $('#programmeFilter').val() || '',
+                    status: $('#statusFilter').val() || ''
                 });
                 $('#exportCsv').attr('href', '{{ route('applicants.export') }}?' + params.toString());
             }
 
-            $('#programmeFilter').on('change', function() {
+            $('#programmeFilter, #statusFilter').on('change', function() {
                 updateExportLink();
                 table.ajax.reload();
             });

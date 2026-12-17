@@ -206,11 +206,18 @@ class ConfirmationPaymentTest extends TestCase
         $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
         $this->actingAs($admin, 'admin');
 
-        $this->get('/admissions')->assertOk()->assertViewHas('feeStatus', 'paid')
+        $this->get('/admissions')->assertOk()->assertViewHas('feeStatus', 'all')
+            ->assertSee('All admitted applicants')
+            ->assertSee('Confirmation Fee</th>', false)
             ->assertSee('Confirmation Fee Paid')->assertSee('Confirmation Fee Not Paid');
 
         $headers = ['X-Requested-With' => 'XMLHttpRequest'];
         $this->getJson('/admissions', $headers)->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('recordsTotal', 3)
+            ->assertJsonPath('data.0.confirmation_fee_status', 'Paid');
+
+        $this->getJson('/admissions?fee_status=paid', $headers)->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.application_id', $paid->application_id)
             ->assertJsonPath('data.0.confirmation_fee_status', 'Paid');
@@ -225,7 +232,12 @@ class ConfirmationPaymentTest extends TestCase
             array_column($unpaid->json('data'), 'application_id')
         );
 
-        $paidCsv = $this->get('/admissions/export')->assertOk()->streamedContent();
+        $allCsv = $this->get('/admissions/export')->assertOk()->streamedContent();
+        foreach ([$paid, $pending, $noPayment] as $application) {
+            $this->assertStringContainsString($application->application_id, $allCsv);
+        }
+
+        $paidCsv = $this->get('/admissions/export?fee_status=paid')->assertOk()->streamedContent();
         $this->assertStringContainsString($paid->application_id, $paidCsv);
         $this->assertStringContainsString(',Paid,', $paidCsv);
         $this->assertStringNotContainsString($pending->application_id, $paidCsv);

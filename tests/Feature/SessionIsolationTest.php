@@ -132,6 +132,31 @@ class SessionIsolationTest extends TestCase
         }
     }
 
+    public function test_full_admin_applications_default_to_all_statuses_and_allow_status_filtering(): void
+    {
+        $pending = $this->applicant($this->current, 'Pending', '00201');
+        $admitted = $this->applicant($this->current, 'Admitted', '00202');
+        $confirmed = $this->applicant($this->current, 'Confirmed', '00203');
+
+        $this->get(route('applicants.index', [], false))->assertOk()
+            ->assertSee('All statuses')
+            ->assertSee('Status');
+
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->getJson(route('applicants.index', [], false), $headers)->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('recordsTotal', 3);
+
+        $this->getJson(route('applicants.index', ['status' => 'Admitted'], false), $headers)->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.application_id', $admitted->application_id);
+
+        $export = $this->get(route('applicants.export', [], false))->assertOk()->streamedContent();
+        foreach ([$pending, $admitted, $confirmed] as $application) {
+            $this->assertStringContainsString($application->application_id, $export);
+        }
+    }
+
     public function test_bulk_admit_only_changes_pending_applications_in_the_selected_session(): void
     {
         Mail::fake();
