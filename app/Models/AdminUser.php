@@ -23,6 +23,7 @@ class AdminUser extends Authenticatable implements MustVerifyEmail
         'admin.applicants' => 'Applicant',
         'admin.admissions' => 'Admission',
         'admin.confirmations' => 'Confirmation List',
+        'admin.student-id-cards' => 'Student ID Cards',
         'admin.payments' => 'Payment History',
         'admin.settings' => 'Application Control',
     ];

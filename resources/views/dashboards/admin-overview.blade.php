@@ -12,6 +12,7 @@
         'admin.applicants' => ['Applications', 'Review submitted applications', 'applicants.index', 'Document'],
         'admin.admissions' => ['Admission list', 'Manage admission offers', 'admissions.index', 'Paper'],
         'admin.confirmations' => ['Confirmation list', 'View confirmed admissions', 'confirmations.index', 'Tick Square'],
+        'admin.student-id-cards' => ['Student ID cards', 'View and print student ID cards', 'student-id-cards.index', 'Profile'],
         'admin.users' => ['Applicant accounts', 'View and update applicant profiles', 'users.index', 'Profile'],
         'admin.payments' => ['Payment history', 'Review transactions and receipts', 'payment-history.index', 'Wallet'],
         'admin.settings' => ['Application control', 'Manage registration and academic sessions', 'admin.registration.index', 'Setting'],

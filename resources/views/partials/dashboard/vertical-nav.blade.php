@@ -24,7 +24,7 @@
                 ['label' => 'Applications', 'route' => 'applicants.index', 'icon' => 'Document', 'match' => ['applicants.*'], 'visible' => isset($sidebarMenus['admin.applicants'])],
                 ['label' => 'Admission list', 'route' => 'admissions.index', 'icon' => 'Paper', 'match' => ['admissions.*', 'applicant.download-admission-letter'], 'visible' => isset($sidebarMenus['admin.admissions'])],
                 ['label' => 'Confirmation list', 'route' => 'confirmations.index', 'icon' => 'Tick Square', 'match' => ['confirmations.*', 'applicant.download-confirmation-letter'], 'visible' => isset($sidebarMenus['admin.confirmations'])],
-                ['label' => 'Student ID cards', 'route' => 'student-id-cards.index', 'icon' => 'Profile', 'match' => ['student-id-cards.*'], 'visible' => isset($sidebarMenus['admin.confirmations'])],
+                ['label' => 'Student ID cards', 'route' => 'student-id-cards.index', 'icon' => 'Profile', 'match' => ['student-id-cards.*'], 'visible' => isset($sidebarMenus['admin.student-id-cards'])],
             ],
         ],
         [

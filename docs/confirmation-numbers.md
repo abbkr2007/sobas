@@ -2,6 +2,8 @@
 
 After deploying, run `php artisan migrate --force` before opening confirmation letters.
 
+Student ID cards have a separate admin menu permission. The migration keeps ID-card access for staff who already had Confirmation List access; full admins can change either permission in Admin accounts.
+
 The first confirmation-letter download assigns and stores a number for confirmed applicants:
 
 - All Matric programmes share one sequence: `2610001`, `2610002`, etc.

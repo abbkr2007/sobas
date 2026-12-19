@@ -41,7 +41,8 @@ class AdminMenuAccessTest extends TestCase
             ->assertSee('aria-controls="enrollment-menu-portal"', false)
             ->assertSeeInOrder(['id="user-menu-portal"', 'href="' . route('admin-users.index') . '"', 'href="' . route('users.index') . '"'], false);
         $this->assertSame(1, substr_count($response->getContent(), 'aria-label="Main navigation"'));
-        $this->get('/admin-users/create')->assertOk()->assertSee('Menu access');
+        $this->get('/admin-users/create')->assertOk()->assertSee('Menu access')
+            ->assertSee('value="admin.student-id-cards"', false)->assertSee('Student ID Cards');
         $staff = $this->createStaff(['admin.admissions']);
         $this->assertTrue(Hash::check('staff-password', $staff->password));
         $this->assertDatabaseMissing('users', ['email' => $staff->email]);
@@ -300,6 +301,44 @@ class AdminMenuAccessTest extends TestCase
         $this->assertSame('Admitted', $application->fresh()->status);
     }
 
+    public function test_student_id_card_access_is_independent_from_confirmation_access(): void
+    {
+        $this->actingAs($this->fullAdmin, 'admin');
+        $staff = $this->createStaff(['admin.student-id-cards']);
+        $this->get(route('admin-users.edit', $staff, false))->assertOk()
+            ->assertSee('value="admin.student-id-cards"', false);
+
+        $this->actingAs($staff, 'admin')->get('/dashboard')->assertOk()
+            ->assertSee('href="' . route('student-id-cards.index') . '"', false)
+            ->assertDontSee('href="' . route('confirmations.index') . '"', false);
+        $this->get('/student-id-cards')->assertOk();
+        $this->get('/confirmations')->assertForbidden();
+
+        $this->actingAs($this->fullAdmin, 'admin')
+            ->patch(route('admin-users.update', $staff, false), ['menus' => ['admin.confirmations']])
+            ->assertRedirect('/admin-users');
+        $this->actingAs($staff->fresh(), 'admin')->get('/confirmations')->assertOk();
+        $this->get('/student-id-cards')->assertForbidden();
+    }
+
+    public function test_migration_preserves_existing_confirmation_staff_id_card_access(): void
+    {
+        $this->actingAs($this->fullAdmin, 'admin');
+        $staff = $this->createStaff(['admin.confirmations']);
+        $other = AdminUser::factory()->create(['user_type' => AdminUser::STAFF_ADMIN_TYPE]);
+        $applicant = User::factory()->create();
+        $applicant->givePermissionTo(Permission::findByName('admin.confirmations', 'web'));
+
+        $migration = require database_path('migrations/2026_12_19_000002_separate_student_id_card_permission.php');
+        $migration->up();
+        $migration->up();
+        $this->assertTrue($staff->fresh()->canAccessAdminMenu('admin.student-id-cards'));
+        $this->assertFalse($other->fresh()->canAccessAdminMenu('admin.student-id-cards'));
+        $this->assertFalse($applicant->fresh()->hasDirectPermission('admin.student-id-cards'));
+        $this->actingAs($staff->fresh(), 'admin')->get('/student-id-cards')->assertOk();
+        $this->get('/confirmations')->assertOk();
+    }
+
     public function test_student_id_cards_require_confirmation_and_follow_the_viewed_session(): void
     {
         $applicant = User::factory()->create(['academic_session_id' => $this->session->id]);
@@ -335,7 +374,7 @@ class AdminMenuAccessTest extends TestCase
             ->assertSee('Print ID Card')->assertSee($applicant->full_name)
             ->assertSee($studentNumber)->assertSee($this->session->label);
 
-        $staff = $this->createStaff(['admin.confirmations']);
+        $staff = $this->createStaff(['admin.student-id-cards']);
         $this->actingAs($staff, 'admin')->get('/student-id-cards')->assertOk()->assertSee($admitted->application_id);
         $this->get($printUrl)->assertOk();
 
