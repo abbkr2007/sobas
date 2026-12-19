@@ -41,6 +41,46 @@ class PaymentHistoryController extends Controller
         $viewingSession = $isAdmin ? app(AcademicSessionService::class)->viewing() : null;
         $sessionId = $isAdmin ? ($viewingSession ? $viewingSession->id : 0) : null;
 
+        $historyQuery = $this->historyQuery($userId, $sessionId, $isAdmin);
+
+        if ($type) {
+            $type === 'application'
+                ? $historyQuery->whereIn('source', ['application', 'application_attempt'])
+                : $historyQuery->where('source', $type);
+        }
+        if ($status) {
+            $historyQuery->where('status', $status);
+        }
+
+        $request->validate(['search' => 'nullable|string|max:200']);
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            foreach (preg_split('/\s+/', $search) as $term) {
+                $historyQuery->where(function ($query) use ($term) {
+                    foreach (['first_name', 'last_name', 'email', 'matric_number', 'reference', 'transaction_id'] as $column) {
+                        $query->orWhereRaw('LOWER(' . $column . ') LIKE ?', ['%' . mb_strtolower($term) . '%']);
+                    }
+                });
+            }
+        }
+
+        $payments = $historyQuery->orderByDesc('created_at')->orderBy('source')->orderByDesc('payment_id')
+            ->paginate(25)->appends($request->only(['type', 'status', 'search']));
+
+        if ($request->ajax()) {
+            return response()->json([
+                'html' => view('admin.payment-history.results', compact('payments', 'isAdmin'))->render(),
+                'total' => $payments->total(),
+            ]);
+        }
+
+        return view('admin.payment-history.index', compact(
+            'payments', 'type', 'status', 'isAdmin', 'viewingSession', 'search'
+        ));
+    }
+
+    private function historyQuery(?int $userId, ?int $sessionId, bool $isAdmin): Builder
+    {
         $applicationPayments = DB::table('payments')
             ->leftJoin('users', 'users.id', '=', 'payments.user_id');
         if ($userId !== null) {
@@ -86,42 +126,7 @@ class PaymentHistoryController extends Controller
             $applicationPayments->unionAll($tuitionPayments);
         }
 
-        $historyQuery = DB::query()->fromSub($applicationPayments, 'payment_history');
-
-        if ($type) {
-            $type === 'application'
-                ? $historyQuery->whereIn('source', ['application', 'application_attempt'])
-                : $historyQuery->where('source', $type);
-        }
-        if ($status) {
-            $historyQuery->where('status', $status);
-        }
-
-        $request->validate(['search' => 'nullable|string|max:200']);
-        $search = trim((string) $request->input('search', ''));
-        if ($search !== '') {
-            foreach (preg_split('/\s+/', $search) as $term) {
-                $historyQuery->where(function ($query) use ($term) {
-                    foreach (['first_name', 'last_name', 'email', 'matric_number', 'reference', 'transaction_id'] as $column) {
-                        $query->orWhereRaw('LOWER(' . $column . ') LIKE ?', ['%' . mb_strtolower($term) . '%']);
-                    }
-                });
-            }
-        }
-
-        $payments = $historyQuery->orderByDesc('created_at')->orderBy('source')->orderByDesc('payment_id')
-            ->paginate(25)->appends($request->only(['type', 'status', 'search']));
-
-        if ($request->ajax()) {
-            return response()->json([
-                'html' => view('admin.payment-history.results', compact('payments', 'isAdmin'))->render(),
-                'total' => $payments->total(),
-            ]);
-        }
-
-        return view('admin.payment-history.index', compact(
-            'payments', 'type', 'status', 'isAdmin', 'viewingSession', 'search'
-        ));
+        return DB::query()->fromSub($applicationPayments, 'payment_history');
     }
 
     public function receipt(Request $request, string $source, int $id)
@@ -138,17 +143,47 @@ class PaymentHistoryController extends Controller
 
     public function recheck(Request $request, string $source, int $id)
     {
-        return $this->recheckPayment($source, $id, null);
+        return $this->recheckPayment($request, $source, $id, null);
     }
 
     public function applicantRecheck(Request $request, string $source, int $id)
     {
         $this->authorizeApplicant();
 
-        return $this->recheckPayment($source, $id, auth()->id());
+        return $this->recheckPayment($request, $source, $id, auth()->id());
     }
 
-    private function recheckPayment(string $source, int $id, ?int $userId)
+    public function pendingRechecks()
+    {
+        return $this->pendingPayments(null);
+    }
+
+    public function applicantPendingRechecks()
+    {
+        $this->authorizeApplicant();
+
+        return $this->pendingPayments(auth()->id());
+    }
+
+    private function pendingPayments(?int $userId)
+    {
+        $session = $userId === null ? app(AcademicSessionService::class)->viewing() : null;
+        $sessionId = $userId === null ? ($session ? $session->id : 0) : null;
+        $route = $userId === null ? 'payment-history.recheck' : 'my-payment-history.recheck';
+        $payments = $this->historyQuery($userId, $sessionId, $userId === null)
+            ->where('status', 'pending')->orderBy('source')->orderBy('payment_id')
+            ->get(['source', 'payment_id', 'reference'])
+            ->map(function ($payment) use ($route) {
+                return [
+                    'reference' => $payment->reference,
+                    'url' => route($route, [$payment->source, $payment->payment_id]),
+                ];
+            });
+
+        return response()->json(['payments' => $payments]);
+    }
+
+    private function recheckPayment(Request $request, string $source, int $id, ?int $userId)
     {
         $session = $userId === null ? app(AcademicSessionService::class)->viewing() : null;
         $sessionId = $userId === null ? ($session ? $session->id : 0) : null;
@@ -172,6 +207,10 @@ class PaymentHistoryController extends Controller
             abort(404);
         }
 
+        if ($request->boolean('pending_only') && $payment->status !== 'pending') {
+            return response()->json(['status' => 'skipped']);
+        }
+
         try {
             $verifier = app(PaymentVerification::class);
             if ($source === 'application_attempt') {
@@ -188,13 +227,20 @@ class PaymentHistoryController extends Controller
                     return $payment->fresh()->status;
                 });
             }
+            if ($request->expectsJson()) {
+                return response()->json(['status' => $status]);
+            }
             return back()->with('success', 'Paystack recheck complete. Payment status: ' . $status . '.');
         } catch (\Throwable $exception) {
             report($exception);
             $message = $exception instanceof \UnexpectedValueException
                 ? $exception->getMessage()
                 : 'Payment recheck or registration notification failed.';
-            return back()->with('error', $message . ' The payment may have been recorded; check its status and contact support if needed.');
+            $message .= ' The payment may have been recorded; check its status and contact support if needed.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+            return back()->with('error', $message);
         }
     }
 

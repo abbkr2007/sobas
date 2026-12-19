@@ -60,7 +60,8 @@ class PaymentRecheckTest extends TestCase
         $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
         $admin->id = 99;
         $this->actingAs($admin, 'admin')->get(route('payment-history.index', ['type' => 'application'], false))
-            ->assertOk()->assertSee($attempt->reference)->assertSee('Pending')->assertSee('Recheck Paystack');
+            ->assertOk()->assertSee($attempt->reference)->assertSee('Pending')
+            ->assertSee('Recheck all pending payments')->assertDontSee('Recheck Paystack');
         $this->post(route('payment-history.recheck', ['application_attempt', $attempt->id], false))
             ->assertSessionHas('success');
         $this->assertSame('success', $attempt->fresh()->status);
@@ -139,6 +140,68 @@ class PaymentRecheckTest extends TestCase
         $this->actingAs($admin, 'admin')->post(route('payment-history.recheck', ['application_attempt', $attempt->id], false))
             ->assertNotFound();
         Http::assertNothingSent();
+    }
+
+    public function test_pending_recheck_list_includes_all_pages_and_respects_ownership_and_session(): void
+    {
+        $owner = User::factory()->create(['academic_session_id' => $this->session->id]);
+        $otherSession = AcademicSession::create(['start_year' => 2025, 'end_year' => 2026, 'is_active' => false]);
+        $other = User::factory()->create(['academic_session_id' => $otherSession->id]);
+        for ($i = 1; $i <= 26; $i++) {
+            Payment::create([
+                'user_id' => $owner->id, 'reference' => 'APP-pending-' . $i,
+                'amount' => 100000, 'currency' => 'NGN', 'status' => 'pending',
+            ]);
+        }
+        $application = $this->application($owner, 'Admitted');
+        ConfirmationFeePayment::create([
+            'user_id' => $owner->id, 'application_id' => $application->id,
+            'reference' => 'CONF-pending', 'amount' => 100000, 'currency' => 'NGN', 'status' => 'pending',
+        ]);
+        $application->tuitionPayments()->create([
+            'user_id' => $owner->id, 'programme' => 'Science', 'email' => $owner->email,
+            'tuition_amount' => 100000, 'instalment' => 0, 'amount' => 100000,
+            'currency' => 'NGN', 'reference' => 'TUITION-pending', 'status' => 'pending',
+            'authorization_url' => 'https://checkout.paystack.com/test',
+        ]);
+        Payment::create(['user_id' => $owner->id, 'reference' => 'APP-paid', 'amount' => 100000, 'currency' => 'NGN', 'status' => 'success']);
+        Payment::create(['user_id' => $other->id, 'reference' => 'APP-other', 'amount' => 100000, 'currency' => 'NGN', 'status' => 'pending']);
+        $attempt = ApplicationPaymentAttempt::create([
+            'academic_session_id' => $this->session->id, 'first_name' => 'Ada', 'last_name' => 'Applicant',
+            'email' => 'ada@example.com', 'phone_number' => '08000000000',
+            'reference' => 'APP-attempt', 'amount' => 100000, 'currency' => 'NGN', 'status' => 'pending',
+        ]);
+        $admin = new AdminUser(['email' => 'admin@example.com', 'user_type' => AdminUser::FULL_ADMIN_TYPE]);
+        $admin->id = 99;
+        $this->actingAs($admin, 'admin')
+            ->getJson(route('payment-history.pending-rechecks', ['type' => 'confirmation', 'status' => 'success'], false))
+            ->assertOk()->assertJsonCount(29, 'payments')->assertSee($attempt->reference)
+            ->assertSee('CONF-pending')->assertSee('TUITION-pending')
+            ->assertDontSee('APP-paid')->assertDontSee('APP-other');
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($owner, 'web')->getJson(route('my-payment-history.pending-rechecks', [], false))
+            ->assertOk()->assertJsonCount(28, 'payments')->assertDontSee($attempt->reference)->assertDontSee('APP-other');
+    }
+
+    public function test_bulk_recheck_returns_outcomes_and_skips_payments_no_longer_pending(): void
+    {
+        $user = User::factory()->create(['academic_session_id' => $this->session->id]);
+        $payment = Payment::create([
+            'user_id' => $user->id, 'reference' => 'APP-bulk', 'amount' => 100000,
+            'currency' => 'NGN', 'status' => 'pending',
+        ]);
+        $transaction = $this->transaction($payment->reference, 1, $user->email);
+        Http::fake(function () use (&$transaction) {
+            return Http::response(['status' => true, 'data' => $transaction]);
+        });
+        $url = route('my-payment-history.recheck', ['application', $payment->id], false);
+        $this->actingAs($user)->postJson($url, ['pending_only' => true])
+            ->assertUnprocessable()->assertJsonStructure(['message']);
+        $this->assertSame('pending', $payment->fresh()->status);
+        $transaction = $this->transaction($payment->reference, $payment->amount, $user->email);
+        $this->postJson($url, ['pending_only' => true])->assertOk()->assertJsonPath('status', 'success');
+        $this->postJson($url, ['pending_only' => true])->assertOk()->assertJsonPath('status', 'skipped');
+        Http::assertSentCount(2);
     }
 
     public function test_tuition_recheck_uses_its_own_paystack_account(): void

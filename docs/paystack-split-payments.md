@@ -41,7 +41,7 @@ Apply the tuition fee migration before enabling new checkouts. Refresh the Larav
 
 ## Rechecking payments
 
-Run `php artisan migrate` before deploying the payment-history recheck feature. Admins with payment-history access and signed-in applicants can use **Recheck Paystack** on a payment in their history. Admin history is restricted to the selected academic session; applicants can recheck only their own records.
+Run `php artisan migrate` before deploying the payment-history recheck feature. Admins with payment-history access and signed-in applicants can use **Recheck all pending payments** in payment history. Admins recheck the selected academic session; applicants recheck only their own records. The action includes payments hidden by filters or pagination and runs while the page remains open. Its summary reports payments that remain pending and verification errors.
 
 New application-fee attempts are saved before checkout, so an admin can recheck them even if the applicant never returns from Paystack. Before an account exists, only an admin can access the attempt. A verified successful attempt creates the applicant account and sends the registration email. If email delivery fails or the email already belongs to an account, contact support rather than paying again. Earlier application attempts that were never saved cannot be recovered from this list.
 

@@ -5,8 +5,18 @@
                 <h1 class="portal-page-title mb-0">Payment History</h1>
                 <p class="header-note">{{ $isAdmin ? 'Application, confirmation, and school fee payments' : 'Your application, confirmation, and school fee payments' }}</p>
             </div>
-            <div class="record-count"><strong id="history-total">{{ $payments->total() }}</strong><span>transactions</span></div>
+            <div class="history-actions">
+                <div class="record-count"><strong id="history-total">{{ $payments->total() }}</strong><span>transactions</span></div>
+                <form id="recheck-pending" data-url="{{ route($isAdmin ? 'payment-history.pending-rechecks' : 'my-payment-history.pending-rechecks') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-primary">Recheck all pending payments</button>
+                </form>
+            </div>
         </header>
+
+        <p class="text-muted mt-3 mb-0">Rechecks all pending payments {{ $isAdmin ? 'in the selected session' : 'in your history' }}, including those hidden by filters. Keep this page open until finished.</p>
+        <p id="recheck-feedback" role="status" aria-live="polite"></p>
+        <noscript><p class="text-danger">JavaScript is required to recheck pending payments.</p></noscript>
 
         <form method="GET" action="{{ route($isAdmin ? 'payment-history.index' : 'my-payment-history.index') }}" class="history-filters">
             @if($isAdmin)
@@ -59,6 +69,7 @@
         .header-note { margin:6px 0 0; color:var(--portal-muted); font-size:14px; }
         .record-count { display:flex; align-items:baseline; gap:8px; color:var(--portal-muted); font-size:13px; }
         .record-count strong { color:var(--portal-ink); font-size:22px; }
+        .history-actions { display:flex; flex-wrap:wrap; align-items:center; gap:16px; }
         .history-filters { display:flex; align-items:end; flex-wrap:wrap; gap:12px; padding:18px 0; }
         .history-filters label { display:grid; gap:5px; min-width:190px; margin:0; color:var(--portal-muted); font-size:12px; font-weight:600; }
         .history-filters .form-select { min-height:38px; }
@@ -88,6 +99,10 @@
             const results = document.getElementById('history-results');
             const feedback = document.getElementById('history-feedback');
             const search = form.elements.search;
+            const recheckForm = document.getElementById('recheck-pending');
+            const recheckButton = recheckForm.querySelector('button');
+            const recheckFeedback = document.getElementById('recheck-feedback');
+            let rechecking = false;
             let timer;
             let controller;
             let version = 0;
@@ -131,6 +146,70 @@
                     if (requestVersion === version) results.setAttribute('aria-busy', 'false');
                 }
             }
+
+            recheckForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                if (rechecking) return;
+                rechecking = true;
+                recheckButton.disabled = true;
+                recheckFeedback.textContent = 'Finding pending payments…';
+                const counts = { success: 0, pending: 0, failed: 0, skipped: 0 };
+                const errors = [];
+                let processed = 0;
+                let total = 0;
+                let stopped = '';
+                try {
+                    const response = await fetch(recheckForm.dataset.url, { headers: { 'Accept': 'application/json' } });
+                    if (!response.ok) throw new Error('Could not load pending payments.');
+                    const data = await response.json();
+                    if (!Array.isArray(data.payments)) throw new Error('Invalid pending payment list.');
+                    total = data.payments.length;
+                    for (const payment of data.payments) {
+                        recheckFeedback.textContent = `Rechecking ${processed + 1} of ${total}. Keep this page open.`;
+                        let result;
+                        try {
+                            result = await fetch(payment.url, {
+                                method: 'POST',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'Content-Type': 'application/json',
+                                    'X-CSRF-TOKEN': recheckForm.elements._token.value,
+                                },
+                                body: JSON.stringify({ pending_only: true }),
+                            });
+                        } catch (error) {
+                            stopped = 'Connection lost. Run the recheck again for remaining payments.';
+                            break;
+                        }
+                        if ([401, 403, 419, 429].includes(result.status) || result.redirected) {
+                            stopped = 'Recheck stopped due to a session or rate-limit error. Please try again.';
+                            break;
+                        }
+                        const outcome = await result.json().catch(() => ({}));
+                        if (!result.ok || !Object.prototype.hasOwnProperty.call(counts, outcome.status)) {
+                            errors.push(`${payment.reference}: ${outcome.message || 'Could not verify this payment.'}`);
+                        } else {
+                            counts[outcome.status]++;
+                        }
+                        processed++;
+                        if (processed < total) await new Promise(resolve => setTimeout(resolve, 650));
+                    }
+                } catch (error) {
+                    stopped = error.message || 'Could not recheck pending payments.';
+                } finally {
+                    rechecking = false;
+                    recheckButton.disabled = false;
+                    const summary = `Checked ${processed} of ${total}. Paid: ${counts.success}, still pending: ${counts.pending}, failed: ${counts.failed}, skipped: ${counts.skipped}, errors: ${errors.length}.`;
+                    recheckFeedback.textContent = [summary, stopped, ...errors.slice(0, 5), errors.length > 5 ? `${errors.length - 5} more errors; retry pending payments or contact support.` : ''].filter(Boolean).join(' ');
+                    load(window.location.href, false);
+                }
+            });
+            window.addEventListener('beforeunload', event => {
+                if (rechecking) {
+                    event.preventDefault();
+                    event.returnValue = '';
+                }
+            });
 
             search.addEventListener('input', () => {
                 cancelPending();
