@@ -9,6 +9,8 @@
                             <th>Payment</th>
                             <th>Reference</th>
                             <th class="text-end">Amount</th>
+                            <th>Status</th>
+                            <th>Paystack</th>
                             <th class="text-end">Receipt</th>
                         </tr>
                     </thead>
@@ -24,6 +26,13 @@
                                 <td>{{ $payment->payment_type }}</td>
                                 <td class="reference-cell">{{ $payment->reference }}</td>
                                 <td class="text-end amount-cell">{{ $payment->currency }} {{ number_format(((int) $payment->amount) / 100, 2) }}</td>
+                                <td><span class="status-label status-{{ $payment->status }}">{{ ucfirst($payment->status) }}</span></td>
+                                <td>
+                                    <form method="POST" action="{{ route($isAdmin ? 'payment-history.recheck' : 'my-payment-history.recheck', [$payment->source, $payment->payment_id]) }}">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">Recheck Paystack</button>
+                                    </form>
+                                </td>
                                 <td class="text-end">
                                     @if(strtolower($payment->status) === 'success')
                                         <a class="receipt-link" href="{{ route($isAdmin ? 'payment-history.receipt' : 'my-payment-history.receipt', [$payment->source, $payment->payment_id]) }}" title="Download receipt" aria-label="Download receipt for {{ $payment->reference }}">
@@ -35,7 +44,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="empty-state">No payments match these filters.</td></tr>
+                            <tr><td colspan="10" class="empty-state">No payments match these filters.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

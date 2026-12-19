@@ -43,6 +43,8 @@
             <a class="btn btn-light history-clear" href="{{ route($isAdmin ? 'payment-history.index' : 'my-payment-history.index') }}">Clear</a>
         </form>
 
+        @if(session('success')) <div class="alert alert-success" role="status">{{ session('success') }}</div> @endif
+        @if(session('error')) <div class="alert alert-danger" role="alert">{{ session('error') }}</div> @endif
         <p id="history-feedback" role="status" aria-live="polite" class="text-muted"></p>
         <div id="history-results" aria-busy="false">
             @include('admin.payment-history.results')

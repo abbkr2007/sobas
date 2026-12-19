@@ -120,6 +120,7 @@ Route::get('/clear', function () {
         ->where('instalment', '[012]')->name('tuition-payment.checkout');
     Route::get('/tuition-payment/callback', [TuitionPaymentController::class, 'callback'])->name('tuition-payment.callback');
     Route::get('/my-payment-history', [PaymentHistoryController::class, 'applicantIndex'])->name('my-payment-history.index');
+    Route::post('/my-payment-history/{source}/{id}/recheck', [PaymentHistoryController::class, 'applicantRecheck'])->middleware('throttle:10,1')->name('my-payment-history.recheck');
     Route::get('/my-payment-history/{source}/{id}/receipt', [PaymentHistoryController::class, 'applicantReceipt'])->name('my-payment-history.receipt');
 
     // Application Form
@@ -164,6 +165,7 @@ Route::get('/clear', function () {
 
     Route::prefix('admin')->middleware('admin.access:admin.payments')->group(function () {
         Route::get('/payment-history', [PaymentHistoryController::class, 'index'])->name('payment-history.index');
+        Route::post('/payment-history/{source}/{id}/recheck', [PaymentHistoryController::class, 'recheck'])->middleware('throttle:10,1')->name('payment-history.recheck');
         Route::get('/payment-history/{source}/{id}/receipt', [PaymentHistoryController::class, 'receipt'])->name('payment-history.receipt');
     });
 

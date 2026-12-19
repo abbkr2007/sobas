@@ -12,6 +12,8 @@ use Unicodeveloper\Paystack\Facades\Paystack;
 
 class PaystackSplitPaymentTest extends TestCase
 {
+    use \Tests\Support\SessionFixtures;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -25,6 +27,8 @@ class PaystackSplitPaymentTest extends TestCase
             $table->text('description')->nullable();
             $table->timestamps();
         });
+        $this->setUpSessionFixtures();
+        (require database_path('migrations/2026_12_19_000001_create_application_payment_attempts_table.php'))->up();
     }
 
     private function paymentRequest(array $userData = null): Request
@@ -36,7 +40,9 @@ class PaystackSplitPaymentTest extends TestCase
         ]);
         $request->setLaravelSession($this->app['session.store']);
         if ($userData !== null) {
-            $request->session()->put('user_data', $userData);
+            $request->session()->put('user_data', $userData + [
+                'first_name' => 'Test', 'last_name' => 'Applicant', 'phone_number' => '08000000000',
+            ]);
         }
 
         return $request;
@@ -46,21 +52,21 @@ class PaystackSplitPaymentTest extends TestCase
     {
         config(['paystack.administration_subaccount' => 'ACCT_admin123']);
         $request = $this->paymentRequest(['email' => 'applicant@example.com', 'amount' => 650000]);
-        Paystack::shouldReceive('getAuthorizationUrl')->once()->with([
-            'email' => 'applicant@example.com',
-            'amount' => 1100000,
-            'currency' => 'NGN',
-            'callback_url' => route('payment.callback'),
-            'subaccount' => 'ACCT_admin123',
-            'transaction_charge' => 1000000,
-            'bearer' => 'subaccount',
-        ])->andReturnSelf();
+        Paystack::shouldReceive('getAuthorizationUrl')->once()->with(\Mockery::on(function ($payload) {
+            return $payload['email'] === 'applicant@example.com'
+                && $payload['amount'] === 1100000 && $payload['currency'] === 'NGN'
+                && strpos($payload['reference'], 'APP-') === 0
+                && $payload['callback_url'] === route('payment.callback')
+                && $payload['subaccount'] === 'ACCT_admin123'
+                && $payload['transaction_charge'] === 1000000 && $payload['bearer'] === 'subaccount';
+        }))->andReturnSelf();
         Paystack::shouldReceive('redirectNow')->once()->andReturn(redirect('https://checkout.paystack.com/test'));
 
         $response = (new RegisteredUserController)->redirectToGateway($request);
 
         $this->assertSame('https://checkout.paystack.com/test', $response->getTargetUrl());
         $this->assertSame(1100000, $request->session()->get('user_data.amount'));
+        $this->assertDatabaseHas('application_payment_attempts', ['email' => 'applicant@example.com', 'status' => 'pending']);
     }
 
     public function test_checkout_uses_fee_values_saved_in_settings()
@@ -69,15 +75,14 @@ class PaystackSplitPaymentTest extends TestCase
         \App\Models\Setting::setSetting('administration_fee', 50000, 'integer');
         config(['paystack.administration_subaccount' => 'ACCT_admin123']);
         $request = $this->paymentRequest(['email' => 'applicant@example.com', 'amount' => 1100000]);
-        Paystack::shouldReceive('getAuthorizationUrl')->once()->with([
-            'email' => 'applicant@example.com',
-            'amount' => 300000,
-            'currency' => 'NGN',
-            'callback_url' => route('payment.callback'),
-            'subaccount' => 'ACCT_admin123',
-            'transaction_charge' => 250000,
-            'bearer' => 'subaccount',
-        ])->andReturnSelf();
+        Paystack::shouldReceive('getAuthorizationUrl')->once()->with(\Mockery::on(function ($payload) {
+            return $payload['email'] === 'applicant@example.com'
+                && $payload['amount'] === 300000 && $payload['currency'] === 'NGN'
+                && strpos($payload['reference'], 'APP-') === 0
+                && $payload['callback_url'] === route('payment.callback')
+                && $payload['subaccount'] === 'ACCT_admin123'
+                && $payload['transaction_charge'] === 250000 && $payload['bearer'] === 'subaccount';
+        }))->andReturnSelf();
         Paystack::shouldReceive('redirectNow')->once()->andReturn(redirect('https://checkout.paystack.com/test'));
 
         (new RegisteredUserController)->redirectToGateway($request);

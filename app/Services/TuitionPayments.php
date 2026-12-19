@@ -122,6 +122,10 @@ class TuitionPayments
             throw new UnexpectedValueException('Paystack did not verify the tuition reference.');
         }
 
+        if ($payment->status === 'success' && $status !== 'success') {
+            throw new UnexpectedValueException('Paystack no longer reports this previously successful payment as successful.');
+        }
+
         if ($status === 'success') {
             $transactionId = (string) ($transaction['id'] ?? '');
             $amountPaid = filter_var($transaction['amount'] ?? null, FILTER_VALIDATE_INT);
@@ -147,7 +151,7 @@ class TuitionPayments
                 'transaction_id' => $transactionId,
                 'paystack_surcharge' => $surcharge,
             ]);
-        } elseif (in_array($status, ['failed', 'reversed'], true)) {
+        } elseif ($payment->status !== 'success' && in_array($status, ['failed', 'reversed'], true)) {
             $payment->update(['status' => 'failed']);
         }
 

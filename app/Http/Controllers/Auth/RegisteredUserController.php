@@ -13,8 +13,10 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use App\Models\User;
 use App\Models\Payment;
+use App\Models\ApplicationPaymentAttempt;
 use App\Services\AcademicSessionService;
 use App\Services\ApplicantFees;
+use App\Services\PaymentVerification;
 use Unicodeveloper\Paystack\Facades\Paystack;
 
 class RegisteredUserController extends Controller
@@ -88,11 +90,30 @@ class RegisteredUserController extends Controller
         $userData['amount'] = $fees['application_fee'] + $fees['administration_fee'];
         $request->session()->put('user_data', $userData);
 
+        $session = app(AcademicSessionService::class)->current();
+        if (!$session) {
+            return redirect()->route('register')->with('error', 'Academic session is not configured. Please contact support.');
+        }
+
+        $attempt = ApplicationPaymentAttempt::create([
+            'academic_session_id' => $session->id,
+            'first_name' => $userData['first_name'],
+            'last_name' => $userData['last_name'],
+            'email' => $userData['email'],
+            'phone_number' => $userData['phone_number'],
+            'reference' => 'APP-' . Str::uuid(),
+            'amount' => $userData['amount'],
+            'currency' => 'NGN',
+            'status' => 'pending',
+        ]);
+        $request->session()->put('application_payment_attempt', $attempt->id);
+
         try {
             return Paystack::getAuthorizationUrl([
                 'email'  => $userData['email'],
                 'amount' => $userData['amount'],
                 'currency' => 'NGN',
+                'reference' => $attempt->reference,
                 'callback_url' => route('payment.callback'),
             ] + $split)->redirectNow();
         } catch (\Throwable $exception) {
@@ -105,6 +126,29 @@ class RegisteredUserController extends Controller
     // Handle Paystack callback
     public function handleGatewayCallback(Request $request)
     {
+        $attemptId = $request->session()->get('application_payment_attempt');
+        if ($attemptId) {
+            $attempt = ApplicationPaymentAttempt::findOrFail($attemptId);
+            try {
+                $details = Paystack::getPaymentData();
+                if (($details['status'] ?? null) !== true || !is_array($details['data'] ?? null)) {
+                    throw new \UnexpectedValueException('Paystack did not return a valid transaction.');
+                }
+                $status = app(PaymentVerification::class)->verifyApplication($attempt, $details['data']);
+                if ($status !== 'success') {
+                    return redirect('/')->with('error', 'Payment is not yet verified. Please contact support before paying again.');
+                }
+                $payment = Payment::findOrFail($attempt->fresh()->payment_id);
+                $request->session()->put('last_user_id', $payment->user_id);
+                $request->session()->forget(['application_payment_attempt', 'user_data']);
+
+                return redirect()->route('slip')->with('success', 'Payment successful!');
+            } catch (\Throwable $exception) {
+                report($exception);
+                return redirect('/')->with('error', 'Payment or registration could not be completed. Please contact support if you were charged.');
+            }
+        }
+
         $userData = $request->session()->get('user_data');
         if (!$userData) {
             return redirect('/')->with('error', 'Session expired or user data missing.');

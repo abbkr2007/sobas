@@ -38,3 +38,11 @@ PAYSTACK_TUITION_PASS_FEES=false
 For a shared Paystack account, the portal uses `PAYSTACK_ADMIN_SUBACCOUNT` when the tuition subaccount is blank. For a separate tuition Paystack business, set `PAYSTACK_TUITION_SECRET_KEY` and the tuition company subaccount from that business.
 
 Apply the tuition fee migration before enabling new checkouts. Refresh the Laravel configuration cache after changing the environment. Use Paystack test mode to check that the student pays tuition plus the saved charge and the school receives the full tuition portion. [Paystack's customer fee settings](https://support.paystack.com/en/articles/2130306) and [fixed splits with a subaccount](https://paystack.com/docs/payments/split-payments/)
+
+## Rechecking payments
+
+Run `php artisan migrate` before deploying the payment-history recheck feature. Admins with payment-history access and signed-in applicants can use **Recheck Paystack** on a payment in their history. Admin history is restricted to the selected academic session; applicants can recheck only their own records.
+
+New application-fee attempts are saved before checkout, so an admin can recheck them even if the applicant never returns from Paystack. Before an account exists, only an admin can access the attempt. A verified successful attempt creates the applicant account and sends the registration email. If email delivery fails or the email already belongs to an account, contact support rather than paying again. Earlier application attempts that were never saved cannot be recovered from this list.
+
+Confirmation and school fees are rechecked using their recorded references; school fees use the configured tuition Paystack account when applicable. A pending response stays pending. Gateway failures, mismatched transaction details, and reported reversals require investigation and do not silently mark a payment as paid. Rechecking a confirmation fee does not itself confirm admission.

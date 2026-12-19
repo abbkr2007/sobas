@@ -5,7 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\TuitionPayment;
+use App\Models\Application;
+use App\Models\ApplicationPaymentAttempt;
+use App\Models\ConfirmationFeePayment;
 use App\Services\AcademicSessionService;
+use App\Services\PaymentVerification;
+use App\Services\TuitionPayments;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +58,22 @@ class PaymentHistoryController extends Controller
         )->selectRaw("'confirmation' as source, 'Confirmation fee' as payment_type");
         $applicationPayments->unionAll($confirmationPayments);
 
+        if ($isAdmin && Schema::hasTable('application_payment_attempts')) {
+            $attempts = DB::table('application_payment_attempts')
+                ->whereNull('payment_id')
+                ->where('academic_session_id', $sessionId)
+                ->selectRaw("id as payment_id, first_name, last_name, NULL as matric_number, created_at, amount");
+            foreach (['email', 'reference', 'transaction_id', 'currency', 'status'] as $column) {
+                $value = $column === 'transaction_id' ? 'NULL' : $column;
+                if ($attempts->getConnection()->getDriverName() === 'mysql') {
+                    $value = "CONVERT($value USING utf8mb4) COLLATE utf8mb4_unicode_ci";
+                }
+                $attempts->selectRaw("$value as $column");
+            }
+            $attempts->selectRaw("'application_attempt' as source, 'Application fee' as payment_type");
+            $applicationPayments->unionAll($attempts);
+        }
+
         if (Schema::hasTable('tuition_payments')) {
             $tuitionPayments = $this->selectHistoryColumns(
                 $this->applicantPaymentQuery('tuition_payments', $userId, $sessionId),
@@ -68,7 +89,9 @@ class PaymentHistoryController extends Controller
         $historyQuery = DB::query()->fromSub($applicationPayments, 'payment_history');
 
         if ($type) {
-            $historyQuery->where('source', $type);
+            $type === 'application'
+                ? $historyQuery->whereIn('source', ['application', 'application_attempt'])
+                : $historyQuery->where('source', $type);
         }
         if ($status) {
             $historyQuery->where('status', $status);
@@ -111,6 +134,68 @@ class PaymentHistoryController extends Controller
         $this->authorizeApplicant();
 
         return $this->downloadReceipt($source, $id, auth()->id());
+    }
+
+    public function recheck(Request $request, string $source, int $id)
+    {
+        return $this->recheckPayment($source, $id, null);
+    }
+
+    public function applicantRecheck(Request $request, string $source, int $id)
+    {
+        $this->authorizeApplicant();
+
+        return $this->recheckPayment($source, $id, auth()->id());
+    }
+
+    private function recheckPayment(string $source, int $id, ?int $userId)
+    {
+        $session = $userId === null ? app(AcademicSessionService::class)->viewing() : null;
+        $sessionId = $userId === null ? ($session ? $session->id : 0) : null;
+        if ($source === 'application_attempt' && $userId === null) {
+            $payment = ApplicationPaymentAttempt::where('academic_session_id', $sessionId)
+                ->whereNull('payment_id')->findOrFail($id);
+        } elseif ($source === 'application') {
+            $query = Payment::query()->join('users', 'users.id', '=', 'payments.user_id')
+                ->where('payments.id', $id)->select('payments.*', 'users.email as payer_email');
+            $userId !== null ? $query->where('payments.user_id', $userId) : $query->where('users.academic_session_id', $sessionId);
+            $payment = $query->firstOrFail();
+        } elseif (in_array($source, ['confirmation', 'tuition'], true)) {
+            $table = $source === 'confirmation' ? 'confirmation_fee_payments' : 'tuition_payments';
+            $row = $this->applicantPaymentQuery($table, $userId, $sessionId)
+                ->where($table . '.id', $id)->select($table . '.id')->first();
+            abort_unless($row, 404);
+            $payment = $source === 'confirmation'
+                ? ConfirmationFeePayment::with('application')->findOrFail($id)
+                : TuitionPayment::findOrFail($id);
+        } else {
+            abort(404);
+        }
+
+        try {
+            $verifier = app(PaymentVerification::class);
+            if ($source === 'application_attempt') {
+                $status = $verifier->verifyApplication($payment);
+            } elseif ($source === 'application') {
+                $status = $verifier->verifyRecordedApplication($payment, $payment->payer_email);
+            } elseif ($source === 'confirmation') {
+                $status = $verifier->verifyConfirmation($payment);
+            } else {
+                $status = DB::transaction(function () use ($payment) {
+                    Application::whereKey($payment->application_id)->lockForUpdate()->firstOrFail();
+                    $payment->refresh();
+                    app(TuitionPayments::class)->verify($payment);
+                    return $payment->fresh()->status;
+                });
+            }
+            return back()->with('success', 'Paystack recheck complete. Payment status: ' . $status . '.');
+        } catch (\Throwable $exception) {
+            report($exception);
+            $message = $exception instanceof \UnexpectedValueException
+                ? $exception->getMessage()
+                : 'Payment recheck or registration notification failed.';
+            return back()->with('error', $message . ' The payment may have been recorded; check its status and contact support if needed.');
+        }
     }
 
     private function downloadReceipt(string $source, int $id, ?int $userId = null)
